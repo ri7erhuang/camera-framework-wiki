@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-style="a">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f2ea">
+  <title>Camera Framework 互动知识库 · 从一次 request 出发</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body data-page="home">
+  
+  <svg class="svg-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="i-aperture" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 3.4 8.2 10h7.6L12 3.4Zm8.6 5.3-6.6.2 3.8 6.3 2.8-6.5ZM20 15.4l-5.7-3.5-2 7 7.7-3.5Zm-9.7 5-2.2-6.5-5.7 3.6 7.9 2.9Zm-8-5.2 6.3-2.2-3.8-6.2-2.5 8.4Zm2.6-9.2 5.5 3.4 2.2-6.6-7.7 3.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24">
+      <path d="M12 2.8c.6 4.6 3 7 7.6 7.6-4.6.6-7 3-7.6 7.6-.6-4.6-3-7-7.6-7.6 4.6-.6 7-3 7.6-7.6Z" fill="currentColor"/>
+      <path d="M19 15.2c.3 2.1 1.3 3.1 3.4 3.4-2.1.3-3.1 1.3-3.4 3.4-.3-2.1-1.3-3.1-3.4-3.4 2.1-.3 3.1-1.3 3.4-3.4Z" fill="currentColor" opacity=".7"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 7.5V12l3.2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="m5 12.5 4.3 4.3L19 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M4 12h15m-5.5-5.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+
+  
+  <header class="topbar">
+    <div class="topbar-inner">
+      
+        <a class="brand" href="index.html" aria-label="Camera Framework 互动知识库首页">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-aperture"></use></svg></span>
+          <span class="brand-text">
+            <span class="brand-name">CFW 知识库</span>
+            <span class="brand-sub">Camera Framework</span>
+          </span>
+        </a>
+      <div class="topbar-lesson">
+        <span class="lesson-pill">主线课程</span>
+        <span class="lesson-crumb">0～10 课 · 一条 request 的生命周期</span>
+      </div>
+      <div class="topbar-actions">
+        
+        <div class="style-switch" role="group" aria-label="切换界面风格">
+          <button type="button" class="style-btn" data-style-btn="a" title="风格 A · 纸感文档" aria-pressed="false"><span class="sw-letter">A</span><span class="sw-name">纸感</span></button>
+          <button type="button" class="style-btn" data-style-btn="b" title="风格 B · 卡片工作台" aria-pressed="false"><span class="sw-letter">B</span><span class="sw-name">卡片</span></button>
+          <button type="button" class="style-btn" data-style-btn="c" title="风格 C · 夜读双栏" aria-pressed="false"><span class="sw-letter">C</span><span class="sw-name">夜读</span></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="home-shell">
+    <section class="home-hero">
+      <div class="home-hero-copy">
+        <div class="eyebrow">
+          <span class="eyebrow-pill">Camera Framework 互动知识库</span>
+          <span class="eyebrow-dot"></span>
+          <span>一条 request 的生命周期</span>
+        </div>
+        <h1>从一次 request 出发，<br>读懂 Camera Framework</h1>
+        <p class="home-deck">0～10 课，把 App 的请求如何变成 streamId、metadata 和 buffer，如何被调度给 HAL，又如何回到 App，串成一条能讲清楚的主线。</p>
+        <div class="home-cta-row">
+          <a class="btn btn-primary btn-lg" id="homeStartBtn" href="lessons/00.html"><span>从第 0 课开始</span><span aria-hidden="true">→</span></a>
+          <a class="btn btn-ghost btn-lg" href="#course-path">查看课程目录</a>
+        </div>
+        <div class="home-stats">
+          <span class="stat-chip">13 节课</span>
+          <span class="stat-chip">约 86 分钟</span>
+          <span class="stat-chip">46 个术语</span>
+          <span class="stat-chip">54 道章节测试</span>
+          <span class="stat-chip stat-chip-accent"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>真实 AI 助教 · 划词即问</span>
+        </div>
+        <div class="home-progress-card">
+          <div class="home-progress-top">
+            <span>学习进度</span>
+            <strong id="homeProgressLabel">0 / 13</strong>
+          </div>
+          <div class="mini-progress"><div id="homeProgressBar" style="width:0%"></div></div>
+          <p class="home-progress-hint" id="homeProgressHint">还没有学习记录，从第 0 课出发正好。</p>
+        </div>
+      </div>
+
+      <aside class="home-side" aria-label="课程主线速览">
+        <div class="home-flow-card">
+          <p class="rail-kicker">一条 request 的主线</p>
+          <div class="home-flow-list">
+            <div class="home-flow-item"><span class="home-flow-num">01</span><div><strong>App 提交请求</strong><small>Surface + settings 交给 CameraDeviceClient</small></div></div>
+            <div class="home-flow-item"><span class="home-flow-num">02</span><div><strong>翻译成流与 metadata</strong><small>streamId / surfaceId、requestId、OUTPUT_STREAMS</small></div></div>
+            <div class="home-flow-item"><span class="home-flow-num">03</span><div><strong>入队并调度</strong><small>CaptureRequest → RequestThread → frameNumber</small></div></div>
+            <div class="home-flow-item"><span class="home-flow-num">04</span><div><strong>HAL 处理</strong><small>请求只给空位；需要时 requestStreamBuffers 要 buffer</small></div></div>
+            <div class="home-flow-item"><span class="home-flow-num">05</span><div><strong>按 frameNumber 对账</strong><small>metadata、buffer、shutter 齐了再回 App</small></div></div>
+            <div class="home-flow-item"><span class="home-flow-num">06</span><div><strong>结果与 buffer 分流</strong><small>metadata 走结果队列，buffer 用 bufferId 回 Surface</small></div></div>
+          </div>
+          <p class="home-flow-note">主线基线：AIDL · metadata FMQ · HAL-managed buffer（bufferId）</p>
+        </div>
+      </aside>
+    </section>
+
+    <section class="home-section" id="course-path">
+      <div class="home-section-head">
+        <div>
+          <p class="home-kicker">COURSE PATH</p>
+          <h2>按一条 request 的生命周期学</h2>
+        </div>
+        <p class="home-section-sub">13 节课分成 5 个阶段。每节课都有术语弹窗、章节测试、划词问真实 AI与错题复盘。</p>
+      </div>
+      
+        <div class="stage-block">
+          <div class="stage-head">
+            <span class="stage-no">阶段 1</span>
+            <h3>基础地图</h3>
+          </div>
+          <div class="lesson-grid">
+            
+            <a class="lesson-card" href="lessons/00.html" data-lesson-card="00">
+              <div class="lesson-card-top">
+                <span class="lesson-card-num">00</span>
+                <span class="lesson-card-label">第 0 课</span>
+                <span class="lesson-card-status">开始</span>
+              </div>
+              <h3>一条 request 的旅程</h3>
+              <p>先看全景：一次 request 如何从 App 出发，经 CameraDeviceClient、Camera3Device 和 HAL，再把 metadata 与 buffer 带回 App。</p>
+              <div class="lesson-card-foot">
+                <span>约 5 分钟</span>
+                <span>4 道测试</span>
+                <span class="lesson-card-arrow" aria-hidden="true">→</span>
+              </div>
+            </a>
+
+            <a class="lesson-card" href="lessons/01.html" data-lesson-card="01">
+              <div class="lesson-card-top">
+                <span class="lesson-card-num">01</span>
+                <span class="lesson-card-label">第 1 课</span>
+                <span class="lesson-card-status">开始</span>
+              </div>
+              <h3>Surface 怎么变成 HAL 的流</h3>
+              <p>App 给的 Surface 怎么变成 streamId 与 surfaceId？configureStreams 之后 HalStream 决定了什么？HAL 管 buffer 的流为何请求时只给空位？</p>
+              <div class="lesson-card-foot">
+                <span>约 6 分钟</span>
+                <span>4 道测试</span>
+                <span class="lesson-card-arrow" aria-hidden="true">→</span>
+              </div>
+            </a>
+          </div>
+        </div>
+
+        <div class="stage-block">
+          <div class="stage-head">
+            <span class="stage-no">阶段 2</span>
+            <h3>请求类型</h3>
+          </div>
+          <div class="lesson-grid">
+            
+            <a class="lesson-card" href="lessons/02a.html" data-lesson-card="02a">
+              <div class="lesson-card-top">
+                <span class="lesson-card-num">02A</span>
+                <span class="lesson-card-label">第 2A 课</span>
+                <span class="lesson-card-status">开始</span>
+              </div>
+              <h3>capture / burst / repeating</h3>
+              <p>四个常见 App 入口其实只差两个维度：list 里有几个 request，以及 streaming 是 true 还是 false。</p>
+              <div class="lesson-card-foot">
+                <span>约 6 分钟</span>
+                <span>4 道测试</span>
+                <span class="lesson-card-arrow" aria-hidden="true">→</span>
+              </div>
+            </a>
+
+            <a class="lesson-card" href="lessons/02b.html" data-lesson-card="02b">
+              <div class="lesson-card-top">
+                <span class="lesson-card-num">02B</span>
+                <span class="lesson-card-label">第 2B 课</span>
+                <span class="lesson-card-status">开始</span>
+              </div>
+              <h3>reprocess / ZSL</h3>
+              <p>reprocess 是带输入 buffer 的请求，ZSL 只是 metadata 语义；它们经常被混在一起，却是两条完全不同的路。</p>
+              <div class="lesson-card-foot">
+                <span>约 6 分钟</span>
+                <span>4 道测试</span>
+                <span class="lesson-card-arrow" aria-hidden="true">→</span>
+              </div>
+            </a>
+
+            <a class="lesson-card" href="lessons/02c.html" data-lesson-card="02c">
+              <div class="lesson-card-top">
+                <span class="lesson-card-num">02C</span>
+                <span class="lesson-card-label">第 2C 课</span>
+                <span class="lesson-card-status">开始</span>
+              </div>
+              <h3>HFR 批处理</h3>
+              <p>HFR 的入口是 constrained high speed session 下的 setRepeatingBurst：一次提交一批，batch 内只有最后一帧回调 App。</p>
+              <div class="lesson-card-foot">
+                <span>约 7 分钟</span>
+                <span>4 道测试</span>
+                <span class="lesson-card-arrow" aria-hidden="true">→</span>
+              </div>
+            </a>
+          </div>
+        </div>
+
+        <div class="stage-block">
+          <div class="stage-head">
+            <span class="stage-no">阶段 3</span>
+            <h3>请求调度</h3>
+          </div>
+          <div class="lesson-grid">
+            
+            <a class="lesson-card" href="lessons/03.html" data-lesson-card="03">
+              <div class="lesson-card-top">
+                <span class="lesson-card-num">03</span>
+                <span class="lesson-card-label">第 3 课</span>
+                <span class="lesson-card-status">开始</span>
+              </div>
+              <h3>请求进入 CameraDeviceClient</h3>
+              <p>CameraDeviceClient 不搬 buffer：它把 App 的 Surface 翻成 streamId / surfaceId，补上 requestId 与内部施工单，再交给 Camera3Device。</p>
+              <div class="lesson-card-foot">
+                <span>约 7 分钟</span>
+                <span>4 道测试</span>
+                <span class="lesson-card-arrow" aria-hidden="true">→</span>
+              </div>
+            </a>
+
+            <a class="lesson-card" href="lessons/04.html" data-lesson-card="04">
+              <div class="lesson-card-top">
+                <span class="lesson-card-num">04</span>
+                <span class="lesson-card-label">第 4 课</span>
+                <span class="lesson-card-status">开始</span>
+              </div>
+              <h3>CaptureRequest 与请求队列</h3>
+              <p>CaptureRequest 是 Camera3Device 内部的请求对象；repeating 复用它，而每帧的 InFlightRequest 保存 resultExtras 副本独立对账。</p>
+              <div class="lesson-card-foot">
+                <span>约 8 分钟</span>
+                <span>4 道测试</span>
+                <span class="lesson-card-arrow" aria-hidden="true">→</span>
+              </div>
+            </a>
+
+            <a class="lesson-card" href="lessons/05.html" data-lesson-card="05">
+              <div class="lesson-card-top">
+                <span class="lesson-card-num">05</span>
+                <span class="lesson-card-label">第 5 课</span>
+                <span class="lesson-card-status">开始</span>
+              </div>
+              <h3>RequestThread 与 prepareHalRequests</h3>
+              <p>RequestThread 从队列取请求、分配 frameNumber、在 prepareHalRequests 里准备 metadata 和 buffer，最后交给 HAL。</p>
+              <div class="lesson-card-foot">
+                <span>约 6 分钟</span>
+                <span>4 道测试</span>
+                <span class="lesson-card-arrow" aria-hidden="true">→</span>
+              </div>
+            </a>
+          </div>
+        </div>
+
+        <div class="stage-block">
+          <div class="stage-head">
+            <span class="stage-no">阶段 4</span>
+            <h3>返回与 Buffer</h3>
+          </div>
+          <div class="lesson-grid">
+            
+            <a class="lesson-card" href="lessons/06.html" data-lesson-card="06">
+              <div class="lesson-card-top">
+                <span class="lesson-card-num">06</span>
+                <span class="lesson-card-label">第 6 课</span>
+                <span class="lesson-card-status">开始</span>
+              </div>
+              <h3>InFlightRequest 账本</h3>
+              <p>每帧交给 HAL 后，mInFlightMap 里就开一个账本；metadata、buffer、shutter 三样齐了，才从账本销账。</p>
+              <div class="lesson-card-foot">
+                <span>约 6 分钟</span>
+                <span>4 道测试</span>
+                <span class="lesson-card-arrow" aria-hidden="true">→</span>
+              </div>
+            </a>
+
+            <a class="lesson-card" href="lessons/07.html" data-lesson-card="07">
+              <div class="lesson-card-top">
+                <span class="lesson-card-num">07</span>
+                <span class="lesson-card-label">第 7 课</span>
+                <span class="lesson-card-status">开始</span>
+              </div>
+              <h3>HAL 返回与结果分发</h3>
+              <p>HAL 的 processCaptureResult 先按 frameNumber 找账本；shutter 到了再放行 metadata 和 buffer，两条通道各自回 App。</p>
+              <div class="lesson-card-foot">
+                <span>约 8 分钟</span>
+                <span>4 道测试</span>
+                <span class="lesson-card-arrow" aria-hidden="true">→</span>
+              </div>
+            </a>
+
+            <a class="lesson-card" href="lessons/08.html" data-lesson-card="08">
+              <div class="lesson-card-top">
+                <span class="lesson-card-num">08</span>
+                <span class="lesson-card-label">第 8 课</span>
+                <span class="lesson-card-status">开始</span>
+              </div>
+              <h3>HAL-managed Buffer 生命周期</h3>
+              <p>请求时只给空位；HAL 需要时向框架要；结果回来时用 bufferId 找回 handle。</p>
+              <div class="lesson-card-foot">
+                <span>约 8 分钟</span>
+                <span>6 道测试</span>
+                <span class="lesson-card-arrow" aria-hidden="true">→</span>
+              </div>
+            </a>
+
+            <a class="lesson-card" href="lessons/09.html" data-lesson-card="09">
+              <div class="lesson-card-top">
+                <span class="lesson-card-num">09</span>
+                <span class="lesson-card-label">第 9 课</span>
+                <span class="lesson-card-status">开始</span>
+              </div>
+              <h3>异常与特殊路径</h3>
+              <p>异常路径的目标只有一个：把 in-flight 账本清干净，把 buffer 还给 stream，别泄漏，也别让 App 收到错乱结果。</p>
+              <div class="lesson-card-foot">
+                <span>约 7 分钟</span>
+                <span>4 道测试</span>
+                <span class="lesson-card-arrow" aria-hidden="true">→</span>
+              </div>
+            </a>
+          </div>
+        </div>
+
+        <div class="stage-block">
+          <div class="stage-head">
+            <span class="stage-no">阶段 5</span>
+            <h3>收束</h3>
+          </div>
+          <div class="lesson-grid">
+            
+            <a class="lesson-card" href="lessons/10.html" data-lesson-card="10">
+              <div class="lesson-card-top">
+                <span class="lesson-card-num">10</span>
+                <span class="lesson-card-label">第 10 课</span>
+                <span class="lesson-card-status">开始</span>
+              </div>
+              <h3>端到端总结与代码阅读路线</h3>
+              <p>把 0～9 课串成一条完整路径，带走三套编号、三个关键结论和一份代码阅读路线。</p>
+              <div class="lesson-card-foot">
+                <span>约 6 分钟</span>
+                <span>4 道测试</span>
+                <span class="lesson-card-arrow" aria-hidden="true">→</span>
+              </div>
+            </a>
+          </div>
+        </div>
+    </section>
+
+    <section class="home-section">
+      <div class="home-section-head">
+        <div>
+          <p class="home-kicker">BASELINE &amp; HOW-TO</p>
+          <h2>这套课按什么基线讲、怎么用</h2>
+        </div>
+      </div>
+      <div class="home-info-grid">
+        <article class="info-card">
+          <span class="info-card-kicker">技术基线</span>
+          <h3>三条约定</h3>
+          <ul>
+            <li>HAL 接口：<strong>AIDL</strong>（<code>ICameraDeviceSession</code> / <code>ICameraDeviceCallback</code>）。</li>
+            <li>Metadata：请求和结果都走 <strong>FMQ</strong>，写不下才回退 binder 内联。</li>
+            <li>Buffer：<strong>HAL-managed</strong>，HAL 用 <code>requestStreamBuffers</code> 主动要，结果用 <code>bufferId</code> 归还。</li>
+          </ul>
+        </article>
+        <article class="info-card">
+          <span class="info-card-kicker">学习方式</span>
+          <h3>三种互动</h3>
+          <ul>
+            <li><strong>点术语</strong>：正文里的特殊用词能弹出快捷卡片，也能进入独立词条页。</li>
+            <li><strong>划词问 AI</strong>：选中任意一段文字，浮出「问 AI 助教」，真实模型结合当前课回答，可继续追问。</li>
+            <li><strong>章节测试</strong>：每课 4～6 题，含之前提问过的易错点；选项打乱、即时解析，错题可交给 AI 复盘。</li>
+          </ul>
+        </article>
+        <article class="info-card">
+          <span class="info-card-kicker">本机进度</span>
+          <h3>不需要登录</h3>
+          <p>阅读进度、测试成绩与风格偏好保存在当前浏览器；下次打开自动接着来。</p>
+          <p class="info-card-note" id="homeProgressText">还没有学习记录。</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer home-footer">
+    <p>Camera Framework 互动知识库 · 本地版</p>
+    <p>课程内容来源：<code>request-flow-kb.md</code> / 第 0～10 课课程卡片 · 代码基线 <code>android-17.0.0_r2</code></p>
+  </footer>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="assets/course.js"></script>
+  <script src="assets/common.js"></script>
+  <script src="assets/home.js"></script>
+</body>
+</html>

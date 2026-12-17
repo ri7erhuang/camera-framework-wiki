@@ -1,0 +1,12 @@
+{
+  "name": "camera-framework-wiki",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Camera Framework 互动知识库：0～10 课、三种阅读风格、真实 AI 助教、章节测试",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server.js",
+    "dev": "node server.js",
+    "check": "node --check server.js && node --check build.mjs && node --check scripts/hash-passcode.mjs && node --check assets/common.js && node --check assets/home.js && node --check assets/lesson.js"
+  }
+}

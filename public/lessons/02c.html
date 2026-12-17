@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-style="a">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f2ea">
+  <title>第 2C 课 · HFR 批处理 — Camera Framework 互动知识库</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body data-page="lesson" data-lesson-id="02c">
+  
+  <svg class="svg-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="i-aperture" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 3.4 8.2 10h7.6L12 3.4Zm8.6 5.3-6.6.2 3.8 6.3 2.8-6.5ZM20 15.4l-5.7-3.5-2 7 7.7-3.5Zm-9.7 5-2.2-6.5-5.7 3.6 7.9 2.9Zm-8-5.2 6.3-2.2-3.8-6.2-2.5 8.4Zm2.6-9.2 5.5 3.4 2.2-6.6-7.7 3.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24">
+      <path d="M12 2.8c.6 4.6 3 7 7.6 7.6-4.6.6-7 3-7.6 7.6-.6-4.6-3-7-7.6-7.6 4.6-.6 7-3 7.6-7.6Z" fill="currentColor"/>
+      <path d="M19 15.2c.3 2.1 1.3 3.1 3.4 3.4-2.1.3-3.1 1.3-3.4 3.4-.3-2.1-1.3-3.1-3.4-3.4 2.1-.3 3.1-1.3 3.4-3.4Z" fill="currentColor" opacity=".7"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 7.5V12l3.2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="m5 12.5 4.3 4.3L19 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M4 12h15m-5.5-5.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+
+  <div class="reading-progress" aria-hidden="true"><div id="readingProgressBar"></div></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      
+        <a class="brand" href="../index.html" aria-label="Camera Framework 互动知识库首页">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-aperture"></use></svg></span>
+          <span class="brand-text">
+            <span class="brand-name">CFW 知识库</span>
+            <span class="brand-sub">Camera Framework</span>
+          </span>
+        </a>
+      <div class="topbar-lesson">
+        <span class="lesson-pill">第 2C 课</span>
+        <span class="lesson-crumb">HFR 批处理</span>
+      </div>
+      <div class="topbar-actions">
+        
+        <div class="style-switch" role="group" aria-label="切换界面风格">
+          <button type="button" class="style-btn" data-style-btn="a" title="风格 A · 纸感文档" aria-pressed="false"><span class="sw-letter">A</span><span class="sw-name">纸感</span></button>
+          <button type="button" class="style-btn" data-style-btn="b" title="风格 B · 卡片工作台" aria-pressed="false"><span class="sw-letter">B</span><span class="sw-name">卡片</span></button>
+          <button type="button" class="style-btn" data-style-btn="c" title="风格 C · 夜读双栏" aria-pressed="false"><span class="sw-letter">C</span><span class="sw-name">夜读</span></button>
+        </div>
+        <button type="button" class="top-quiz-btn js-open-quiz" id="topQuizBtn" aria-label="打开本章测试">
+          <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+          <span><span class="hide-mobile">本章</span>测试</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    
+    <aside class="sidebar" aria-label="主线课程导航">
+      <div class="side-head">
+        <a class="course-cover" href="../index.html" aria-label="课程首页"><svg class="icon" aria-hidden="true"><use href="#i-aperture"></use></svg></a>
+        <a class="side-head-link" href="../index.html">
+          <strong>Camera Framework</strong>
+          <span>请求链路 · 互动知识库</span>
+        </a>
+      </div>
+      <div class="side-section">
+        <p class="side-label">主线课程 · 13 节</p>
+        <nav class="course-nav" aria-label="主线课程列表">
+          <a class="course-item" href="../lessons/00.html" data-side-lesson="00">
+      <span class="course-num">00</span>
+      <span class="course-name">总览与三条流</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/01.html" data-side-lesson="01">
+      <span class="course-num">01</span>
+      <span class="course-name">会话与流</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/02a.html" data-side-lesson="02a">
+      <span class="course-num">02A</span>
+      <span class="course-name">capture / burst / repeating</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/02b.html" data-side-lesson="02b">
+      <span class="course-num">02B</span>
+      <span class="course-name">reprocess / ZSL</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item is-active" href="../lessons/02c.html" data-side-lesson="02c" aria-current="page">
+      <span class="course-num">02C</span>
+      <span class="course-name">HFR 批处理</span>
+      <span class="course-mark">当前</span>
+    </a>
+<a class="course-item" href="../lessons/03.html" data-side-lesson="03">
+      <span class="course-num">03</span>
+      <span class="course-name">进入 CameraDeviceClient</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/04.html" data-side-lesson="04">
+      <span class="course-num">04</span>
+      <span class="course-name">CaptureRequest 与队列</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/05.html" data-side-lesson="05">
+      <span class="course-num">05</span>
+      <span class="course-name">RequestThread 与 prepare</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/06.html" data-side-lesson="06">
+      <span class="course-num">06</span>
+      <span class="course-name">InFlightRequest 账本</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/07.html" data-side-lesson="07">
+      <span class="course-num">07</span>
+      <span class="course-name">HAL 返回与分发</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/08.html" data-side-lesson="08">
+      <span class="course-num">08</span>
+      <span class="course-name">HAL-managed Buffer</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/09.html" data-side-lesson="09">
+      <span class="course-num">09</span>
+      <span class="course-name">异常与特殊路径</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/10.html" data-side-lesson="10">
+      <span class="course-num">10</span>
+      <span class="course-name">端到端总结</span>
+      <span class="course-mark"></span>
+    </a>
+        </nav>
+      </div>
+      <div class="side-section">
+        <p class="side-label">本课快捷入口</p>
+        <div class="side-quick-links">
+          <a href="#s1"><span class="quick-dot"></span>HFR 是什么</a>
+<a href="#s2"><span class="quick-dot"></span>App 怎么操作</a>
+<a href="#s3"><span class="quick-dot"></span>核心</a>
+<a href="#s4"><span class="quick-dot"></span>和 captureBurst 的区别</a>
+          <a href="#s-quiz"><span class="quick-dot"></span>章节测试</a>
+        </div>
+      </div>
+      <div class="side-tip">
+        <span class="side-tip-icon">✦</span>
+        <div>
+          <strong>试试划词问 AI</strong>
+          <p>选中正文任意一段文字，点浮出的「问 AI 助教」，真实模型结合本课回答。</p>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary side-quiz-btn js-open-quiz">
+        <span>开始本章测试</span>
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+      </button>
+      <p class="side-foot">第 2C 课 · 4 道题 · 约 2 分钟</p>
+    </aside>
+
+    <div class="main-col">
+      <div class="content-grid">
+        <main class="page">
+          <nav class="page-breadcrumb" aria-label="面包屑">
+            <a href="../index.html">← 全部课程</a>
+            <span class="crumb-sep">/</span>
+            <span>第 2C 课</span>
+            <span class="crumb-sep">/</span>
+            <span>请求类型 C · 高速视频批处理</span>
+          </nav>
+
+          <article class="article prose" id="article" aria-label="第 2C 课正文">
+            <header class="article-header" id="article-top">
+              <div class="eyebrow">
+                <span class="eyebrow-pill">第 2C 课</span>
+                <span class="eyebrow-dot"></span>
+                <span>主线课程 · 请求类型 C · 高速视频批处理</span>
+              </div>
+              <h1>HFR 批处理</h1>
+              <p class="article-sub">HFR 的入口是 constrained high speed session 下的 setRepeatingBurst：一次提交一批，batch 内只有最后一帧回调 App。</p>
+              <div class="article-stats">
+                <span class="stat-chip"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>约 7 分钟</span>
+                <span class="stat-chip">4 道章节测试</span>
+                <span class="stat-chip stat-chip-accent"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>1 道来自你之前的提问</span>
+              </div>
+            </header>
+
+            <blockquote class="scope-note">
+              <p><strong>本课范围</strong>　重点是 batch size 来源、批量提交和 callback 抑制；不展开高帧率视频编码。</p>
+            </blockquote>
+            
+            <section class="lesson-section" id="s1" data-toc>
+              <h2>HFR 是什么</h2>
+              <p>HFR = High Frame Rate，高帧率视频，典型场景是 120fps / 240fps 慢动作。</p>
+<p>普通 session 是“一帧一个 request”；HFR 是“一次把多帧打包成一批交给 HAL”，
+目的是降低每帧的调度和 callback 开销。</p>
+
+            </section>
+
+            <section class="lesson-section" id="s2" data-toc>
+              <h2>App 怎么操作</h2>
+              <ol>
+<li>用 <code>CameraDevice.createConstrainedHighSpeedCaptureSession(outputs, ...)</code>
+创建<strong>受限高速会话</strong>，不是普通 <code>createCaptureSession</code>。</li>
+<li>用 <code>TEMPLATE_RECORD</code> 创建 request，设置高帧率范围，例如
+<code>CONTROL_AE_TARGET_FPS_RANGE = (120, 120)</code>，并加上 preview / recorder 的 Surface。</li>
+<li>调 <code>session.createHighSpeedRequestList(request)</code> 生成一组请求。</li>
+<li>调 <code>session.setRepeatingBurst(list, callback, handler)</code> 开始循环。</li>
+</ol>
+<p>App 不直接设置 batch size；batch size 由 HAL 能力和 FPS 配置决定。</p>
+
+            </section>
+
+            <section class="lesson-section" id="s3" data-toc>
+              <h2>核心</h2>
+              <p>HFR 不是新的请求 API，而是 <strong><a class="term" href="../terms/constrained-high-speed-session.html" data-term="constrained-high-speed-session">constrained high speed session</a></strong> 下的
+一种提交方式：</p>
+<ul>
+<li>App 用 <code>CameraConstrainedHighSpeedCaptureSession</code>。</li>
+<li>仍然走 <a class="term term-mono" href="../terms/repeating-request.html" data-term="repeating-request">setRepeatingBurst</a> / <code>submitRequestList</code>。</li>
+<li>区别是：框架一次向 HAL 提交<strong>一批</strong> request，而不是一帧一帧提交。</li>
+</ul>
+<h3>batch size 从哪来</h3>
+<p><a class="term term-mono" href="../terms/camera3-device.html" data-term="camera3-device">Camera3Device</a> 发现当前是 constrained high speed 配置后：</p>
+<ul>
+<li><code>convertMetadataListToRequestListLocked()</code> 调 <code>applyMaxBatchSizeLocked()</code>。</li>
+<li>根据 HAL 的 <code>ANDROID_CONTROL_AVAILABLE_HIGH_SPEED_VIDEO_CONFIGURATIONS</code>
+和请求里的 <code>AE_TARGET_FPS_RANGE</code> 算出 <code>batchSize</code>。</li>
+<li>把这个值写到 video stream 和 batch 内第一个 request 的 <a class="term term-mono" href="../terms/hfr.html" data-term="hfr">mBatchSize</a>。</li>
+</ul>
+<p>普通 session 的 <code>mBatchSize</code> 是 1；HFR 可能是 8 / 16 / 32，取决于 HAL。</p>
+<h3>RequestThread 怎么处理 batch</h3>
+<ol>
+<li><a class="term term-mono" href="../terms/request-thread.html" data-term="request-thread">waitForNextRequestBatch()</a> 一次凑齐 <code>mBatchSize</code> 个 request。</li>
+<li><a class="term term-mono" href="../terms/prepare-hal-requests.html" data-term="prepare-hal-requests">prepareHalRequests()</a> 为每个 request 取 buffer、登记 <a class="term term-mono" href="../terms/inflight-request.html" data-term="inflight-request">InFlightRequest</a>。</li>
+<li><code>sendRequestsBatch()</code> 调 <a class="term" href="../terms/aidl.html" data-term="aidl">AIDL</a> 的 <code>processCaptureRequest</code>，
+一次传入多个 <a class="term term-mono" href="../terms/capture-request.html" data-term="capture-request">CaptureRequest</a>。</li>
+<li>HAL 返回实际处理了多少个（<code>numRequests</code>）。</li>
+</ol>
+<h3>为什么 App 不会收到 8 次回调</h3>
+<p><code>registerInFlight()</code> 时：</p>
+<ul>
+<li>batch 内<strong>最后一个</strong> request：<code>hasCallback = true</code></li>
+<li>前面的 request：<code>hasCallback = false</code></li>
+</ul>
+<p>所以：</p>
+<ul>
+<li>App 通常只收到 <strong>1 次</strong> <code>onCaptureStarted</code> / <code>onResultReceived</code>（batch 最后一帧）。</li>
+<li>但 8 个 buffer 仍然都会回到 Surface 的消费者。</li>
+<li>前面的 metadata 仍然会被框架处理，用于顺序检查/统计，只是不下发 App。</li>
+</ul>
+<p>目的：减少 callback 压力，避免 HFR 下每秒几百次回调。</p>
+
+            </section>
+
+            <section class="lesson-section" id="s4" data-toc>
+              <h2>和 captureBurst 的区别</h2>
+              <p>它们看起来都像“多帧”，但不在一个层面：</p>
+<div class="table-wrap"><table class="compare-table">
+<thead>
+<tr>
+<th></th>
+<th><a class="term term-mono" href="../terms/capture-burst.html" data-term="capture-burst">captureBurst</a></th>
+<th>HFR</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>层面</td>
+<td>App 的“连拍”</td>
+<td>constrained session 的“高帧率批量提交”</td>
+</tr>
+<tr>
+<td>Session</td>
+<td>普通 capture session</td>
+<td><a class="term" href="../terms/constrained-high-speed-session.html" data-term="constrained-high-speed-session">constrained high speed session</a></td>
+</tr>
+<tr>
+<td>App 调用</td>
+<td><code>captureBurst(list)</code></td>
+<td><code>createHighSpeedRequestList()</code> + <a class="term term-mono" href="../terms/repeating-request.html" data-term="repeating-request">setRepeatingBurst()</a></td>
+</tr>
+<tr>
+<td>一次性/循环</td>
+<td>一次性</td>
+<td>通常循环</td>
+</tr>
+<tr>
+<td>到 HAL</td>
+<td>一帧一个 <code>processCaptureRequest</code></td>
+<td>一批一个 <code>processCaptureRequest</code></td>
+</tr>
+<tr>
+<td>App callback</td>
+<td>每帧都有</td>
+<td>只有 batch 最后一帧</td>
+</tr>
+<tr>
+<td>目的</td>
+<td>连拍照片，每帧独立</td>
+<td>高帧率视频，降低调度/callback 开销</td>
+</tr>
+</tbody>
+</table></div>
+<p>一句话：</p>
+<blockquote>
+<p><strong>captureBurst 是“拍多张”；HFR 是“把多帧打包送进 HAL”。</strong></p>
+</blockquote>
+<p>更准确地说：<strong>HFR 的 App 入口就是 <code>setRepeatingBurst</code></strong>，它不是 <code>captureBurst</code>
+的变种。区别在于：</p>
+<ul>
+<li>普通 <code>setRepeatingBurst</code>：普通 session，batch size 1，每帧都回调。</li>
+<li>HFR：constrained high speed session，batch size N，一次提交多帧，只有最后一帧回调。</li>
+</ul>
+
+            </section>
+
+            <section class="lesson-section noncore-section" id="s5" data-toc>
+              <div class="noncore-head">
+                <h2>非核心（先知道有这回事）</h2>
+                <span class="noncore-badge">选读 · 不要求记住</span>
+              </div>
+              <ul>
+<li>batch size 受 HAL 版本和 <code>batch_size_max</code> 限制。</li>
+<li>如果凑不齐一个 batch，框架会把这一批按错误清理。</li>
+<li>HFR 只适用于 <a class="term" href="../terms/constrained-high-speed-session.html" data-term="constrained-high-speed-session">constrained high speed session</a>，普通 session 不会这样批处理。</li>
+</ul>
+
+            </section>
+            
+            <section class="lesson-section keyword-section" id="s-terms">
+              <div class="keyword-head">
+                <h2>本课关键词</h2>
+                <span>点击任意术语，先看定义或进入完整词条</span>
+              </div>
+              <div class="term-chip-list keyword-list">
+                <button type="button" class="term-chip" data-open-term="constrained-high-speed-session">constrained high speed session</button>
+                <button type="button" class="term-chip" data-open-term="repeating-request">repeating request</button>
+                <button type="button" class="term-chip" data-open-term="camera3-device">Camera3Device</button>
+                <button type="button" class="term-chip" data-open-term="hfr">HFR</button>
+                <button type="button" class="term-chip" data-open-term="request-thread">RequestThread</button>
+                <button type="button" class="term-chip" data-open-term="prepare-hal-requests">prepareHalRequests()</button>
+                <button type="button" class="term-chip" data-open-term="inflight-request">InFlightRequest</button>
+                <button type="button" class="term-chip" data-open-term="aidl">AIDL</button>
+                <button type="button" class="term-chip" data-open-term="capture-request">CaptureRequest</button>
+                <button type="button" class="term-chip" data-open-term="capture-burst">captureBurst()</button>
+              </div>
+            </section>
+
+            <section class="lesson-section quiz-cta" id="s-quiz" data-toc>
+              <div class="quiz-cta-main">
+                <div class="quiz-cta-kicker">CHAPTER CHECK · 第 2C 课</div>
+                <h2>学完了？用 4 道题检验一下</h2>
+                <p>覆盖本章核心、易错边界，以及你之前问过的相关知识点；提交后立即看解析，也可以让真实 AI 助教逐题复盘。</p>
+                <div class="quiz-cta-tags">
+                  <span class="cta-tag">本章核心 × 2</span>
+                <span class="cta-tag cta-tag-prior">你之前的提问 × 1</span>
+                <span class="cta-tag cta-tag-trap">易错点 × 1</span>
+                </div>
+                <div class="quiz-cta-meta">
+                  <span class="js-last-score">还没有测试记录</span>
+                  <span class="meta-dot">·</span>
+                  <span>约 2 分钟</span>
+                  <span class="meta-dot">·</span>
+                  <span>选项顺序每次打乱</span>
+                </div>
+              </div>
+              <div class="quiz-cta-side">
+                <div class="quiz-cta-ring" aria-hidden="true"><span>4</span><small>题</small></div>
+                <button type="button" class="btn btn-primary btn-lg js-open-quiz">
+                  <span>开始本章测试</span>
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                </button>
+              </div>
+            </section>
+          </article>
+          
+          <nav class="lesson-pager" aria-label="课程导航">
+            <a class="pager-link prev" href="../lessons/02b.html"><span class="pager-kicker">← 上一课 · 第 2B 课</span><span class="pager-title">reprocess / ZSL</span></a>
+            <a class="pager-link next" href="../lessons/03.html"><span class="pager-kicker">下一课 · 第 3 课 →</span><span class="pager-title">进入 CameraDeviceClient</span></a>
+          </nav>
+
+          <footer class="site-footer">
+            <p>Camera Framework 互动知识库 · 第 2C 课《HFR 批处理》</p>
+            <p>技术基线：AIDL · metadata FMQ · HAL-managed buffer（<code>bufferId</code>）· 分支 <code>android-17.0.0_r2</code></p>
+          </footer>
+        </main>
+
+        
+        <aside class="rail rail-a" aria-label="本页目录">
+          <div class="rail-sticky">
+            <p class="rail-kicker">本页目录</p>
+            <nav class="toc" aria-label="章节导航">
+              <a class="toc-link" href="#s1">HFR 是什么</a>
+<a class="toc-link" href="#s2">App 怎么操作</a>
+<a class="toc-link" href="#s3">核心</a>
+<a class="toc-link" href="#s4">和 captureBurst 的区别</a>
+<a class="toc-link" href="#s5">非核心（先知道有这回事）</a>
+<a class="toc-link" href="#s-quiz">本章测试</a>
+            </nav>
+            <div class="toc-progress">
+              <div class="toc-progress-row">
+                <span>阅读进度</span>
+                <span class="js-progress-text">0%</span>
+              </div>
+              <div class="mini-progress"><div class="js-progress-bar"></div></div>
+            </div>
+            <div class="rail-tip">
+              <strong>划词问 AI</strong>
+              <p>选中正文任意一段文字，点击浮出的「问 AI 助教」，让真实模型结合当前课解释。</p>
+            </div>
+          </div>
+        </aside>
+        
+        <aside class="rail rail-c" aria-label="研读面板">
+          <div class="rail-sticky">
+            <div class="study-panel">
+              <div class="panel-head">
+                <span class="panel-title">研读面板</span>
+                <span class="panel-lesson">02C</span>
+              </div>
+              <div class="study-progress">
+                <div class="progress-ring js-progress-ring" style="--p:0">
+                  <span class="js-progress-text">0%</span>
+                </div>
+                <div class="study-progress-copy">
+                  <strong>本课阅读进度</strong>
+                  <p>读完再做测试，效果更好</p>
+                </div>
+              </div>
+              <div class="panel-block">
+                <h3>本页目录</h3>
+                <nav class="toc" aria-label="章节导航">
+                  <a class="toc-link" href="#s1">HFR 是什么</a>
+<a class="toc-link" href="#s2">App 怎么操作</a>
+<a class="toc-link" href="#s3">核心</a>
+<a class="toc-link" href="#s4">和 captureBurst 的区别</a>
+<a class="toc-link" href="#s5">非核心（先知道有这回事）</a>
+<a class="toc-link" href="#s-quiz">本章测试</a>
+                </nav>
+              </div>
+              <div class="panel-block">
+        <h3>关键词 <span>点击查看</span></h3>
+        <div class="term-chip-list">
+          <button type="button" class="term-chip" data-open-term="constrained-high-speed-session">constrained high speed session</button>
+          <button type="button" class="term-chip" data-open-term="repeating-request">repeating request</button>
+          <button type="button" class="term-chip" data-open-term="camera3-device">Camera3Device</button>
+          <button type="button" class="term-chip" data-open-term="hfr">HFR</button>
+          <button type="button" class="term-chip" data-open-term="request-thread">RequestThread</button>
+          <button type="button" class="term-chip" data-open-term="prepare-hal-requests">prepareHalRequests()</button>
+          <button type="button" class="term-chip" data-open-term="inflight-request">InFlightRequest</button>
+          <button type="button" class="term-chip" data-open-term="aidl">AIDL</button>
+        </div>
+      </div>
+              <div class="side-tip panel-tip">
+                <span class="side-tip-icon">✦</span>
+                <div>
+                  <strong>划词问 AI</strong>
+                  <p>选中正文任意文字，点浮出的「问 AI 助教」，真实模型会结合选中内容回答。</p>
+                </div>
+              </div>
+              <button type="button" class="btn btn-primary side-quiz-btn js-open-quiz">
+                <span>开始本章测试</span>
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </button>
+              <p class="panel-foot js-last-score">还没有测试记录</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+  
+  
+  <button type="button" class="selection-ai-btn" id="selectionAiBtn" aria-label="问 AI 助教">
+    <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
+    <span>问 AI 助教</span>
+  </button>
+
+  <div class="popover-backdrop" id="termBackdrop"></div>
+  <div class="term-popover" id="termPopover" role="dialog" aria-modal="false" aria-labelledby="termPopoverTitle">
+    <div class="popover-grab" aria-hidden="true"></div>
+    <button type="button" class="icon-btn popover-close" id="termPopoverClose" aria-label="关闭术语解释">
+      <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+    </button>
+    <div class="term-pop-cat" id="termPopoverCat"></div>
+    <h3 class="term-pop-title" id="termPopoverTitle"></h3>
+    <p class="term-pop-short" id="termPopoverShort"></p>
+    <ul class="term-pop-points" id="termPopoverPoints"></ul>
+    <div class="term-pop-related-wrap">
+      <span class="term-pop-related-label">相关术语</span>
+      <div class="term-pop-related" id="termPopoverRelated"></div>
+    </div>
+    <div class="term-pop-actions">
+      <a class="btn btn-primary btn-sm" id="termPopoverDetail" href="#">查看完整词条</a>
+      <button type="button" class="btn btn-soft btn-sm" id="termPopoverAsk">问 AI 助教</button>
+    </div>
+  </div>
+  
+  <div class="ai-backdrop" id="aiBackdrop"></div>
+  <aside class="ai-drawer" id="aiDrawer" role="dialog" aria-modal="true" aria-labelledby="aiDrawerTitle" aria-hidden="true">
+    <header class="ai-head">
+      <div class="ai-title">
+        <span class="ai-logo"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg></span>
+        <div class="ai-title-text">
+          <strong id="aiDrawerTitle">AI 助教</strong>
+          <span class="ai-mode-badge">真实模型 · 结合当前课与检索片段</span>
+        </div>
+      </div>
+      <div class="ai-head-actions">
+        <button type="button" class="ai-logout-btn" id="aiLogoutBtn" hidden title="退出 AI 登录">退出 AI</button>
+        <button type="button" class="icon-btn" id="aiClose" aria-label="关闭 AI 助教">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+    </header>
+    <div class="ai-context" id="aiContext"><span class="ctx-dot"></span><span id="aiContextText">AI 助教</span></div>
+    <div class="ai-quote" id="aiQuote" hidden>
+      <div class="ai-quote-label">引用选中内容</div>
+      <p class="ai-quote-text" id="aiQuoteText"></p>
+    </div>
+    <div class="ai-messages" id="aiMessages" aria-live="polite"></div>
+    <div class="ai-suggestions" id="aiSuggestions" aria-label="快捷追问"></div>
+    <form class="ai-form" id="aiForm" autocomplete="off">
+      <input type="text" class="ai-input" id="aiInput" placeholder="继续追问…" aria-label="向 AI 助教提问" maxlength="300">
+      <button type="submit" class="ai-send" id="aiSend" aria-label="发送" disabled>
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+      </button>
+    </form>
+    <div class="ai-auth-gate" id="aiAuthGate" hidden>
+      <div class="ai-auth-card">
+        <span class="ai-auth-icon" aria-hidden="true"><svg class="icon"><use href="#i-spark"></use></svg></span>
+        <strong>使用 AI 助教需要访问口令</strong>
+        <p>课程阅读与章节测试可直接使用；AI 问答需要先输入访问口令，登录状态会保存在当前浏览器。</p>
+        <form class="ai-auth-form" id="aiAuthForm" autocomplete="off">
+          <input type="password" class="ai-auth-input" id="aiAuthInput" name="passcode" placeholder="请输入访问口令" aria-label="访问口令" autocomplete="current-password" maxlength="256" required>
+          <div class="ai-auth-error" id="aiAuthError" role="alert" hidden></div>
+          <button type="submit" class="btn btn-primary ai-auth-submit" id="aiAuthSubmit">解锁 AI 助教</button>
+          <button type="button" class="btn btn-ghost btn-sm ai-auth-cancel" id="aiAuthCancel">暂不使用</button>
+        </form>
+      </div>
+    </div>
+    <p class="ai-footnote">回答由后端调用 OpenCode Go 模型并结合检索到的课程片段生成；请以课程正文与源码为准。</p>
+  </aside>
+
+  <div class="modal-backdrop" id="quizBackdrop"></div>
+  <section class="quiz-modal" id="quizModal" role="dialog" aria-modal="true" aria-labelledby="quizTitle" aria-hidden="true">
+    <header class="quiz-head">
+      <div class="quiz-head-main">
+        <div class="quiz-head-title" id="quizTitle">章节测试</div>
+        <div class="quiz-head-sub" id="quizHeadSub">单选 + 判断 · 提交后立即看解析</div>
+      </div>
+      <div class="quiz-head-right">
+        <span class="quiz-progress-label" id="quizProgressLabel">1 / 4</span>
+        <button type="button" class="icon-btn" id="quizClose" aria-label="关闭章节测试">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="quiz-progress-track" id="quizProgressTrack"><div class="quiz-progress-fill" id="quizProgressFill"></div></div>
+    </header>
+    <div class="quiz-body" id="quizBody"></div>
+  </section>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="../assets/glossary.js"></script>
+  <script src="../assets/course.js"></script>
+  <script>window.CFW_PAGE = {"page":"lesson","lessonId":"02c","lessonLabel":"第 2C 课","lessonTitle":"HFR 批处理","duration":7,"quiz":{"questions":[{"id":"q1","type":"judge","tag":"core","priorQuote":null,"prompt":"判断：HFR 下 App 需要根据帧率自己把 batch size 填进每个 request；普通 session 里框架也会用同样方式成批提交。","options":["对","错"],"answer":1,"explanation":"App 不直接设置 batch size；\u003ccode>Camera3Device\u003c/code> 在 constrained high speed 配置下调用 \u003ccode>applyMaxBatchSizeLocked()\u003c/code>，根据 HAL 的 \u003ccode>AVAILABLE_HIGH_SPEED_VIDEO_CONFIGURATIONS\u003c/code> 和请求的 \u003ccode>AE_TARGET_FPS_RANGE\u003c/code> 算出 batch size，并写到 video stream 与 batch 内第一个 request 的 \u003ccode>mBatchSize\u003c/code>。普通 session 的 \u003ccode>mBatchSize\u003c/code> 固定为 1，不会像 HFR 那样一次凑一批提交。"},{"id":"q2","type":"single","tag":"core","priorQuote":null,"prompt":"HFR 一个 batch 有 8 帧。关于 App 收到的回调和 buffer 返回，下列哪句最准确？","options":["App 收到 8 次 \u003ccode>onResultReceived\u003c/code> 和 8 次 \u003ccode>onCaptureStarted\u003c/code>，每帧都会单独回调；但只有最后一帧的 buffer 会返回 Surface 消费者，前面帧完全不返回。","App 收到 0 次回调，因为 HFR 要尽量减少 callback 压力；8 个 buffer 仍然都会按帧返回给 Surface 的消费者，前面帧 metadata 直接丢弃。","App 通常只收到 1 次 \u003ccode>onCaptureStarted\u003c/code>/\u003ccode>onResultReceived\u003c/code>（最后一帧 \u003ccode>hasCallback=true\u003c/code>），但 8 个 buffer 都回到 Surface 消费者。","App 仍会收到 8 次结果回调，但框架只为最后一帧分配真实 buffer，前面 7 帧复用同一块 buffer 以节省内存、dequeue 和 Surface 归还次数，减少开销。"],"answer":2,"explanation":"\u003ccode>registerInFlight()\u003c/code> 时 batch 内只有最后一个 request 的 \u003ccode>hasCallback=true\u003c/code>，前面帧为 false，所以 App 通常只收到一次 \u003ccode>onCaptureStarted\u003c/code> 和一次 \u003ccode>onResultReceived\u003c/code>。前面帧的 metadata 仍会被框架处理用于顺序检查/统计，只是不下发 App；每一帧的 buffer 仍然都会返回给 Surface 的消费者。"},{"id":"q3","type":"single","tag":"trap","priorQuote":null,"prompt":"关于 HFR 与 \u003ccode>captureBurst()\u003c/code> 在提交到 HAL 时的区别，下列哪句最准确？","options":["HFR 和 \u003ccode>captureBurst\u003c/code> 到 HAL 都是每帧单独调用一次 \u003ccode>processCaptureRequest\u003c/code>，只是 HFR 帧率更高些、一次提交的帧数更多且回调更少。","HFR 一次 \u003ccode>processCaptureRequest\u003c/code> 提交一批多帧，只有 batch 最后一帧有 App callback；\u003ccode>captureBurst\u003c/code> 在普通 session 每帧独立提交并回调。","HFR 是 \u003ccode>captureBurst\u003c/code> 的循环版本，两者 App 入口都是 \u003ccode>captureBurst()\u003c/code>，只是 HFR 会由 App 或框架按帧率重复调用多次，提交次数更多。","两者都在 constrained high speed session 下工作，区别只是 \u003ccode>captureBurst\u003c/code> 的 list 大小固定为 1，而 HFR 的 batch 大小固定为 8 且不能改。"],"answer":1,"explanation":"HFR 在 constrained high speed session 下由 \u003ccode>RequestThread::waitForNextRequestBatch()\u003c/code> 凑齐 \u003ccode>mBatchSize\u003c/code> 个请求，再一次通过 \u003ccode>processCaptureRequest\u003c/code> 把多帧交给 HAL，且只有 batch 最后一帧回调 App。\u003ccode>captureBurst\u003c/code> 是普通 session 的一次性连拍，每帧独立提交、每帧都有结果回调，并不属于批处理；两者的 App 入口和目的都不同。"},{"id":"q4","type":"single","tag":"prior","priorQuote":"你之前问过：HFR 为什么更像 \u003ccode>setRepeatingBurst\u003c/code> 而不是 \u003ccode>captureBurst\u003c/code>？","prompt":"接着你之前的疑问：HFR 为什么更像 \u003ccode>setRepeatingBurst\u003c/code> 而不是 \u003ccode>captureBurst\u003c/code>？下列哪句最准确？","options":["因为 HFR 内部其实分两次调用了 \u003ccode>captureBurst()\u003c/code>，只是把第二次的 callback 关掉，所以它仍是一次性连拍，只是把两批结果合并成一批返回给 App 和 Surface 消费者，并没有循环，只是每秒帧数更高且延迟更低。","因为 \u003ccode>setRepeatingBurst()\u003c/code> 只允许在普通 session 使用，HFR 复用它说明它和 constrained high speed session 无关，只是每秒提交的帧数更高、延迟更低，每次提交的 batch 大小也不会改变。","因为 \u003ccode>captureBurst()\u003c/code> 不支持一次传入多个 request，HFR 只能改用 \u003ccode>setRepeatingBurst()\u003c/code> 来打包多帧并循环提交给普通 session，帧率更高，和 constrained high speed session 无关。","HFR 走 \u003ccode>createHighSpeedRequestList()\u003c/code> + \u003ccode>setRepeatingBurst()\u003c/code>，在 constrained high speed session 循环提交；\u003ccode>captureBurst()\u003c/code> 一次性连拍、不循环。"],"answer":3,"explanation":"HFR 仍然走 \u003ccode>setRepeatingBurst()\u003c/code>/\u003ccode>submitRequestList\u003c/code> 这条 repeating 路径，但它要求 constrained high speed session，batch size N 由 HAL 能力和 FPS 配置算出，一次向 HAL 提交多帧且只有最后一帧回调。\u003ccode>captureBurst()\u003c/code> 是普通 session 下的一次性连拍，每帧独立提交并各自回调，不循环；普通 \u003ccode>setRepeatingBurst()\u003c/code> 则是普通 session、batch size 1、每帧回调。"}]},"tags":{"core":{"label":"本章核心","className":"tag-core"},"prior":{"label":"你之前的提问","className":"tag-prior"},"trap":{"label":"易错点","className":"tag-trap"}}};</script>
+  <script src="../assets/common.js"></script>
+  <script src="../assets/lesson.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+[Unit]
+Description=Camera Framework 互动知识库（AI 口令登录 + 真实 AI 助教）
+After=network-online.target verge-mihomo.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/ri7er/code/camera-framework-wiki
+EnvironmentFile=%h/.config/secrets/project-camera-framework-site.env
+Environment=AI_ENABLED=1
+Environment=PORT=8899
+Environment=HOST=127.0.0.1
+Environment=NODE_USE_ENV_PROXY=1
+Environment=HTTPS_PROXY=http://127.0.0.1:7897
+Environment=HTTP_PROXY=http://127.0.0.1:7897
+Environment=NO_PROXY=localhost,127.0.0.1,::1,100.64.0.0/10
+ExecStart=/usr/bin/node --use-env-proxy /home/ri7er/code/camera-framework-wiki/server.js
+Restart=always
+RestartSec=3
+StandardOutput=append:/home/ri7er/code/camera-framework-wiki/data/server.log
+StandardError=append:/home/ri7er/code/camera-framework-wiki/data/server.log
+
+[Install]
+WantedBy=default.target

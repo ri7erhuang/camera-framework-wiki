@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-style="a">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f2ea">
+  <title>HalStream · 术语详解 — Camera Framework 互动知识库</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body data-page="term" data-term-id="hal-stream">
+  
+  <svg class="svg-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="i-aperture" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 3.4 8.2 10h7.6L12 3.4Zm8.6 5.3-6.6.2 3.8 6.3 2.8-6.5ZM20 15.4l-5.7-3.5-2 7 7.7-3.5Zm-9.7 5-2.2-6.5-5.7 3.6 7.9 2.9Zm-8-5.2 6.3-2.2-3.8-6.2-2.5 8.4Zm2.6-9.2 5.5 3.4 2.2-6.6-7.7 3.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24">
+      <path d="M12 2.8c.6 4.6 3 7 7.6 7.6-4.6.6-7 3-7.6 7.6-.6-4.6-3-7-7.6-7.6 4.6-.6 7-3 7.6-7.6Z" fill="currentColor"/>
+      <path d="M19 15.2c.3 2.1 1.3 3.1 3.4 3.4-2.1.3-3.1 1.3-3.4 3.4-.3-2.1-1.3-3.1-3.4-3.4 2.1-.3 3.1-1.3 3.4-3.4Z" fill="currentColor" opacity=".7"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 7.5V12l3.2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="m5 12.5 4.3 4.3L19 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M4 12h15m-5.5-5.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      
+        <a class="brand" href="../index.html" aria-label="Camera Framework 互动知识库首页">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-aperture"></use></svg></span>
+          <span class="brand-text">
+            <span class="brand-name">CFW 知识库</span>
+            <span class="brand-sub">Camera Framework</span>
+          </span>
+        </a>
+      <div class="topbar-lesson">
+        <span class="lesson-pill">术语详解</span>
+        <span class="lesson-crumb">HalStream</span>
+      </div>
+      <div class="topbar-actions">
+        
+        <div class="style-switch" role="group" aria-label="切换界面风格">
+          <button type="button" class="style-btn" data-style-btn="a" title="风格 A · 纸感文档" aria-pressed="false"><span class="sw-letter">A</span><span class="sw-name">纸感</span></button>
+          <button type="button" class="style-btn" data-style-btn="b" title="风格 B · 卡片工作台" aria-pressed="false"><span class="sw-letter">B</span><span class="sw-name">卡片</span></button>
+          <button type="button" class="style-btn" data-style-btn="c" title="风格 C · 夜读双栏" aria-pressed="false"><span class="sw-letter">C</span><span class="sw-name">夜读</span></button>
+        </div>
+        <a class="term-back-btn" id="topbarBackLink" href="../lessons/01.html">
+          <span aria-hidden="true">←</span><span class="hide-mobile">返回</span><span>第 1 课</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="term-shell">
+    <div class="term-main">
+      <nav class="term-breadcrumb" aria-label="面包屑">
+        <a href="../index.html">全部课程</a>
+        <span class="crumb-sep">/</span>
+        <a href="../lessons/01.html">第 1 课</a>
+        <span class="crumb-sep">/</span>
+        <span>术语详解</span>
+        <span class="crumb-sep">/</span>
+        <span>HalStream</span>
+      </nav>
+
+      <article class="term-article prose" id="termArticle" aria-label="术语详解正文">
+        <header class="term-hero">
+          <div class="eyebrow">
+            <span class="eyebrow-pill">术语详解</span>
+            <span class="eyebrow-dot"></span>
+            <span>流配置 · HAL 返回</span>
+          </div>
+          <h1 class="term-title is-mono" id="termTitle">HalStream</h1>
+          <p class="term-lead" id="termLead"><code>configureStreams()</code> 返回给框架的流描述结构，带 <code>overrideFormat</code>、<code>producerUsage</code>、<code>maxBuffers</code>、<code>enableHalBufferManager</code> 等字段。</p>
+          <div class="term-hero-meta">
+            <div class="term-lesson-chip">
+              <span>出现在：</span>
+              <a id="termLessonAnchor" href="../lessons/01.html#s1">第 1 课 · 核心</a>
+            </div>
+            <a class="btn btn-soft btn-sm term-ai-link" href="../lessons/01.html?ai=term&termId=hal-stream">
+              <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
+              <span>让 AI 助教讲这个术语</span>
+            </a>
+          </div>
+        </header>
+
+        <section class="term-block">
+          <h2>怎么理解</h2>
+          <div class="term-body" id="termBody">
+            <p><code>HalStream</code> 是 AIDL <code>configureStreams()</code> 返回数组中的元素，代表 HAL 对一条流配置的确认或修正。框架把 <code>camera_stream_t</code> 等配置发过去，HAL 返回 <code>HalStream[]</code>；框架随后把 <code>overrideFormat</code> / <code>overrideDataSpace</code>、<code>producerUsage</code> / <code>consumerUsage</code>、<code>maxBuffers</code>、<code>supportOffline</code> 等字段写回。</p>
+            <p>它还可能决定这条流是否由 HAL 管理 buffer：<code>HalStream.enableHalBufferManager</code> 为 true（或 session 级 <code>use_hal_buf_manager</code> 打开）时，该 <code>streamId</code> 会进入 <code>mHalBufManagedStreamIds</code>，之后请求里的 output buffer 只给空位，由 HAL 用 <code>requestStreamBuffers()</code> 主动要。通常 HAL 只能改写 <code>IMPLEMENTATION_DEFINED</code> 的 format / dataspace。</p>
+          </div>
+          <div class="key-note term-analogy" id="termAnalogy">
+            <div class="key-note-head">
+              <span class="key-note-dot" aria-hidden="true"></span>
+              <strong>打个比方</strong>
+            </div>
+            <p>像 HAL 在开工前退回一张“流配置回执”：哪条流可以改成什么格式、同时能借多少托盘、要不要让厨房自己来领托盘，都写在这张回执上。</p>
+          </div>
+          <div class="term-pitfall" id="termPitfall"><strong>易错点：</strong><code>HalStream</code> 是 <code>configureStreams()</code> 的流级配置结果，不是结果回传时的 <code>StreamBuffer</code>；后者描述某一个 buffer。</div>
+        </section>
+
+        <section class="term-block">
+          <h2>关键要点</h2>
+          <ul class="term-points" id="termPoints">
+            <li>框架在 <code>configureStreamsLocked()</code> 收到 <code>HalStream[]</code> 后，把 HAL 可能改写的 format / dataspace、usage、<code>maxBuffers</code>、<code>supportOffline</code> 等写回流配置。</li>
+            <li><code>enableHalBufferManager</code> 为 true（或 session 级 <code>use_hal_buf_manager</code> 打开）时，这条流进入 <code>mHalBufManagedStreamIds</code>，走 HAL 主动要 buffer 的路径。</li>
+            <li><code>maxBuffers</code> 是之后 <code>requestStreamBuffers()</code> 检查并发数量的依据。</li>
+          </ul>
+        </section>
+
+        <section class="term-block">
+          <h2>在课程里</h2>
+          <p class="term-lesson-text" id="termLessonText">主要出现在「核心」这一节；学习时先抓住：<code>HalStream</code> 是 <code>configureStreams()</code> 的流级配置结果，不是结果回传时的 <code>StreamBuffer</code>；后者描述某一个 buffer。</p>
+          <div class="term-back-card">
+            <a class="btn btn-primary" id="termLessonLink" href="../lessons/01.html#s1">回到 第 1 课 对应段落 <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" id="termBackLink" href="../lessons/01.html">返回 第 1 课 正文</a>
+            <a class="btn btn-ghost" href="../index.html">全部课程</a>
+          </div>
+        </section>
+
+        <section class="term-block">
+          <h2>源码与知识库锚点</h2>
+          <ul class="anchor-list" id="termAnchors">
+            <li>device3/aidl/AidlCamera3Device.cpp · AidlHalInterface::configureStreams()</li>
+            <li>device3/Camera3Device.cpp · configureStreamsLocked()</li>
+          </ul>
+          <p class="anchor-note">锚点写成 <code>文件 · 符号</code> 的形式，换 AOSP 版本后以符号为准。</p>
+        </section>
+
+        <section class="term-block">
+          <h2>相关术语</h2>
+          <div class="related-grid" id="termRelated">
+            <a class="related-card" href="../terms/configure-streams.html">
+              <strong class="is-mono">configureStreams()</strong>
+              <span>把流配置真正下发给 HAL 的接口（ICameraDeviceSession.configureStreams()）；App 调 endConfigure() 时由 Camera3Device 触发。</span>
+            </a>
+<a class="related-card" href="../terms/stream-id.html">
+              <strong class="is-mono">streamId</strong>
+              <span>框架 / HAL 视角的一条流的 ID；HAL 的 configureStreams 和 processCaptureRequest 都用它指代流。</span>
+            </a>
+<a class="related-card" href="../terms/hal-managed.html">
+              <strong class="">HAL-managed 流</strong>
+              <span>由 HAL 通过 requestStreamBuffers() 主动向框架要 buffer 的流；框架在请求阶段只给它留空位。</span>
+            </a>
+<a class="related-card" href="../terms/max-buffers.html">
+              <strong class="is-mono">max_buffers</strong>
+              <span>每条 HAL-managed 流允许同时发给 HAL、尚未归还的 buffer 数量上限。</span>
+            </a>
+          </div>
+        </section>
+      </article>
+
+      <footer class="site-footer">
+        <p>Camera Framework 互动知识库 · 术语详解</p>
+        <p>内容来源：<code>request-flow-kb.md</code> · 第 0～10 课课程卡片</p>
+      </footer>
+    </div>
+
+    <aside class="term-side" aria-label="术语索引">
+      <div class="term-side-card">
+        <p class="term-side-title">术语索引 · 全部词条</p>
+        <div class="term-index" id="termIndex">
+          <a class="term-index-item is-mono" href="../terms/camera3-device.html" title="Camera3Device">
+        <span class="idx-num">01</span>
+        <span class="idx-name">Camera3Device</span>
+      </a>
+<a class="term-index-item" href="../terms/metadata.html" title="metadata">
+        <span class="idx-num">02</span>
+        <span class="idx-name">metadata</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/surface-map.html" title="SurfaceMap">
+        <span class="idx-num">03</span>
+        <span class="idx-name">SurfaceMap</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/stream-id.html" title="streamId">
+        <span class="idx-num">04</span>
+        <span class="idx-name">streamId</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/surface-id.html" title="surfaceId">
+        <span class="idx-num">05</span>
+        <span class="idx-name">surfaceId</span>
+      </a>
+<a class="term-index-item is-mono is-active" href="../terms/hal-stream.html" title="HalStream" aria-current="page">
+        <span class="idx-num">06</span>
+        <span class="idx-name">HalStream</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/configure-streams.html" title="configureStreams()">
+        <span class="idx-num">07</span>
+        <span class="idx-name">configureStreams()</span>
+      </a>
+<a class="term-index-item" href="../terms/shared-stream.html" title="shared stream">
+        <span class="idx-num">08</span>
+        <span class="idx-name">shared stream</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/capture-burst.html" title="captureBurst()">
+        <span class="idx-num">09</span>
+        <span class="idx-name">captureBurst()</span>
+      </a>
+<a class="term-index-item" href="../terms/repeating-request.html" title="repeating request">
+        <span class="idx-num">10</span>
+        <span class="idx-name">repeating request</span>
+      </a>
+<a class="term-index-item" href="../terms/reprocess.html" title="reprocess">
+        <span class="idx-num">11</span>
+        <span class="idx-name">reprocess</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/zsl.html" title="ZSL">
+        <span class="idx-num">12</span>
+        <span class="idx-name">ZSL</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/input-streams.html" title="ANDROID_REQUEST_INPUT_STREAMS">
+        <span class="idx-num">13</span>
+        <span class="idx-name">ANDROID_REQUEST_INPUT_STREAMS</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/hfr.html" title="HFR">
+        <span class="idx-num">14</span>
+        <span class="idx-name">HFR</span>
+      </a>
+<a class="term-index-item" href="../terms/constrained-high-speed-session.html" title="constrained high speed session">
+        <span class="idx-num">15</span>
+        <span class="idx-name">constrained high speed session</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/camera-device-client.html" title="CameraDeviceClient">
+        <span class="idx-num">16</span>
+        <span class="idx-name">CameraDeviceClient</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/output-streams.html" title="ANDROID_REQUEST_OUTPUT_STREAMS">
+        <span class="idx-num">17</span>
+        <span class="idx-name">ANDROID_REQUEST_OUTPUT_STREAMS</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/capture-request.html" title="CaptureRequest">
+        <span class="idx-num">18</span>
+        <span class="idx-name">CaptureRequest</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/burst-id.html" title="burstId">
+        <span class="idx-num">19</span>
+        <span class="idx-name">burstId</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/result-extras.html" title="CaptureResultExtras">
+        <span class="idx-num">20</span>
+        <span class="idx-name">CaptureResultExtras</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/request-thread.html" title="RequestThread">
+        <span class="idx-num">21</span>
+        <span class="idx-name">RequestThread</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/settings-reuse.html" title="settings == nullptr">
+        <span class="idx-num">22</span>
+        <span class="idx-name">settings == nullptr</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/aidl.html" title="AIDL">
+        <span class="idx-num">23</span>
+        <span class="idx-name">AIDL</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/fmq.html" title="FMQ">
+        <span class="idx-num">24</span>
+        <span class="idx-name">FMQ</span>
+      </a>
+<a class="term-index-item" href="../terms/partial-result.html" title="partial result">
+        <span class="idx-num">25</span>
+        <span class="idx-name">partial result</span>
+      </a>
+<a class="term-index-item" href="../terms/hal-managed.html" title="HAL-managed 流">
+        <span class="idx-num">26</span>
+        <span class="idx-name">HAL-managed 流</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/prepare-hal-requests.html" title="prepareHalRequests()">
+        <span class="idx-num">27</span>
+        <span class="idx-name">prepareHalRequests()</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/request-stream-buffers.html" title="requestStreamBuffers()">
+        <span class="idx-num">28</span>
+        <span class="idx-name">requestStreamBuffers()</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/stream-buffer.html" title="StreamBuffer">
+        <span class="idx-num">29</span>
+        <span class="idx-name">StreamBuffer</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/buffer-id.html" title="bufferId">
+        <span class="idx-num">30</span>
+        <span class="idx-name">bufferId</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/buffer-records.html" title="BufferRecords">
+        <span class="idx-num">31</span>
+        <span class="idx-name">BufferRecords</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/max-buffers.html" title="max_buffers">
+        <span class="idx-num">32</span>
+        <span class="idx-name">max_buffers</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/mark-unpreparable.html" title="markUnpreparable()">
+        <span class="idx-num">33</span>
+        <span class="idx-name">markUnpreparable()</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/process-capture-result.html" title="processCaptureResult()">
+        <span class="idx-num">34</span>
+        <span class="idx-name">processCaptureResult()</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/pending-output-buffers.html" title="pendingOutputBuffers">
+        <span class="idx-num">35</span>
+        <span class="idx-name">pendingOutputBuffers</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/return-stream-buffers.html" title="returnStreamBuffers()">
+        <span class="idx-num">36</span>
+        <span class="idx-name">returnStreamBuffers()</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/frame-number.html" title="frameNumber">
+        <span class="idx-num">37</span>
+        <span class="idx-name">frameNumber</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/request-id.html" title="requestId">
+        <span class="idx-num">38</span>
+        <span class="idx-name">requestId</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/inflight-request.html" title="InFlightRequest">
+        <span class="idx-num">39</span>
+        <span class="idx-name">InFlightRequest</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/shutter-notify.html" title="notify(SHUTTER)">
+        <span class="idx-num">40</span>
+        <span class="idx-name">notify(SHUTTER)</span>
+      </a>
+<a class="term-index-item" href="../terms/fence.html" title="acquire / release fence">
+        <span class="idx-num">41</span>
+        <span class="idx-name">acquire / release fence</span>
+      </a>
+<a class="term-index-item" href="../terms/gralloc.html" title="gralloc buffer">
+        <span class="idx-num">42</span>
+        <span class="idx-name">gralloc buffer</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/queue-buffer.html" title="Surface::queueBuffer()">
+        <span class="idx-num">43</span>
+        <span class="idx-name">Surface::queueBuffer()</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/camera3-buffer-manager.html" title="Camera3BufferManager">
+        <span class="idx-num">44</span>
+        <span class="idx-name">Camera3BufferManager</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/notify-error.html" title="notify(ERROR_*)">
+        <span class="idx-num">45</span>
+        <span class="idx-name">notify(ERROR_*)</span>
+      </a>
+<a class="term-index-item is-mono" href="../terms/flush-inflight.html" title="flushInflightRequests()">
+        <span class="idx-num">46</span>
+        <span class="idx-name">flushInflightRequests()</span>
+      </a>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="../assets/common.js"></script>
+</body>
+</html>

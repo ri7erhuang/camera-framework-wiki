@@ -1,0 +1,7 @@
+# runtime logs / caches
+data/*.log
+*.log
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store

@@ -1,0 +1,16 @@
+[Unit]
+Description=Camera Framework 知识库 Cloudflare Tunnel
+After=network-online.target camera-framework-wiki.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/secrets/project-camera-framework-tunnel.env
+ExecStart=/usr/local/bin/cloudflared tunnel --no-autoupdate run
+Restart=always
+RestartSec=5
+StandardOutput=append:/home/ri7er/code/camera-framework-wiki/data/tunnel.log
+StandardError=append:/home/ri7er/code/camera-framework-wiki/data/tunnel.log
+
+[Install]
+WantedBy=default.target

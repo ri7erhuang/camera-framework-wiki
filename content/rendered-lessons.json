@@ -1,0 +1,557 @@
+{
+  "00": {
+    "sections": [
+      {
+        "id": "s1",
+        "titleHtml": "核心结论",
+        "titlePlain": "核心结论",
+        "isNoncore": false,
+        "html": "<p>App 的一次 request，在 Camera Framework 里大致走这样一条路：</p>\n<div class=\"diagram-block\"><pre>App\n │  提交 request（带 Surface、settings）\n ▼\nCameraDeviceClient\n │  把 Surface 翻译成 streamId / surfaceId\n │  补上 requestId 和输出流信息\n ▼\nCamera3Device + RequestThread\n │  变成内部 CaptureRequest\n │  分配 frameNumber\n │  取出空 buffer\n │  登记 InFlightRequest\n ▼\nHAL\n │  处理请求，填充图像\n ▼\nHAL 回调\n │  processCaptureResult：还 metadata / buffer\n │  notify(SHUTTER)：还快门时间\n ▼\nCamera3Device\n │  按 frameNumber 对齐三样东西\n ▼\nApp\n   onCaptureStarted / onResultReceived\n   buffer 回到 Surface 的消费者</pre></div>\n"
+      },
+      {
+        "id": "s2",
+        "titleHtml": "三个关键点",
+        "titlePlain": "三个关键点",
+        "isNoncore": false,
+        "html": "<ol>\n<li>\n<p><strong><a class=\"term term-mono\" href=\"../terms/camera-device-client.html\" data-term=\"camera-device-client\">CameraDeviceClient</a> 是翻译官</strong></p>\n<ul>\n<li>把 App 的 <code>Surface</code> 翻译成 <code>streamId + surfaceId</code></li>\n<li>补 <a class=\"term term-mono\" href=\"../terms/request-id.html\" data-term=\"request-id\">requestId</a></li>\n<li>把请求交给 <a class=\"term term-mono\" href=\"../terms/camera3-device.html\" data-term=\"camera3-device\">Camera3Device</a></li>\n</ul>\n</li>\n<li>\n<p><strong><code>Camera3Device</code> / <a class=\"term term-mono\" href=\"../terms/request-thread.html\" data-term=\"request-thread\">RequestThread</a> 是调度员</strong></p>\n<ul>\n<li>把请求变成 <a class=\"term term-mono\" href=\"../terms/capture-request.html\" data-term=\"capture-request\">CaptureRequest</a></li>\n<li>分配 <a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a></li>\n<li>取输出 buffer</li>\n<li>登记 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a></li>\n<li>调 HAL 的 <code>processCaptureRequest</code></li>\n</ul>\n</li>\n<li>\n<p><strong>HAL 是执行者</strong></p>\n<ul>\n<li>处理请求</li>\n<li>还 result metadata</li>\n<li>还 output/input buffer</li>\n<li>发 shutter 通知</li>\n</ul>\n</li>\n</ol>\n"
+      },
+      {
+        "id": "s3",
+        "titleHtml": "三条流",
+        "titlePlain": "三条流",
+        "isNoncore": false,
+        "html": "<div class=\"table-wrap\"><table class=\"compare-table\">\n<thead>\n<tr>\n<th>流</th>\n<th>方向</th>\n<th>内容</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>metadata</td>\n<td>请求向下，结果向上</td>\n<td>settings / capture result</td>\n</tr>\n<tr>\n<td>buffer</td>\n<td>空 buffer 向下，填充后的 buffer 向上</td>\n<td>图像数据</td>\n</tr>\n<tr>\n<td>callback</td>\n<td>HAL 向上</td>\n<td><a class=\"term term-mono\" href=\"../terms/process-capture-result.html\" data-term=\"process-capture-result\">processCaptureResult</a> / <a class=\"term term-mono\" href=\"../terms/shutter-notify.html\" data-term=\"shutter-notify\">notify(SHUTTER)</a> / error</td>\n</tr>\n</tbody>\n</table></div>\n<p>关键：<strong>metadata 和 buffer 是两条独立的流，靠 <a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a> 对齐。</strong>\nshutter 是同步点：buffer 和 metadata 都可能先到，但通常要等 shutter 到了再一起放行给 App。</p>\n"
+      },
+      {
+        "id": "s4",
+        "titleHtml": "两个账本",
+        "titlePlain": "两个账本",
+        "isNoncore": false,
+        "html": "<ul>\n<li><a class=\"term term-mono\" href=\"../terms/capture-request.html\" data-term=\"capture-request\">CaptureRequest</a>：这次请求长什么样（settings、streams、resultExtras）。</li>\n<li><a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a>：这一帧还欠什么（还差几个 buffer、metadata 到没到、shutter 到没到）。</li>\n</ul>\n"
+      },
+      {
+        "id": "s5",
+        "titleHtml": "非核心（先知道有这回事）",
+        "titlePlain": "非核心（先知道有这回事）",
+        "isNoncore": true,
+        "html": "<ul>\n<li>HAL 可能是 <a class=\"term\" href=\"../terms/aidl.html\" data-term=\"aidl\">AIDL</a> 或 HIDL；metadata 可能走 FMQ。</li>\n<li>buffer 可能由框架管理，也可能由 HAL 通过 <a class=\"term term-mono\" href=\"../terms/request-stream-buffers.html\" data-term=\"request-stream-buffers\">requestStreamBuffers</a> 主动要。</li>\n<li>这些后面会单独讲，现在不用记。</li>\n</ul>\n"
+      }
+    ],
+    "aiText": "核心结论\nApp 的一次 request，在 Camera Framework 里大致走这样一条路：\nApp\n │  提交 request（带 Surface、settings）\n ▼\nCameraDeviceClient\n │  把 Surface 翻译成 streamId / surfaceId\n │  补上 requestId 和输出流信息\n ▼\nCamera3Device + RequestThread\n │  变成内部 CaptureRequest\n │  分配 frameNumber\n │  取出空 buffer\n │  登记 InFlightRequest\n ▼\nHAL\n │  处理请求，填充图像\n ▼\nHAL 回调\n │  processCaptureResult：还 metadata / buffer\n │  notify(SHUTTER)：还快门时间\n ▼\nCamera3Device\n │  按 frameNumber 对齐三样东西\n ▼\nApp\n   onCaptureStarted / onResultReceived\n   buffer 回到 Surface 的消费者\n\n三个关键点\nCameraDeviceClient 是翻译官\n\n把 App 的 Surface 翻译成 streamId + surfaceId\n补 requestId\n把请求交给 Camera3Device\n\nCamera3Device / RequestThread 是调度员\n\n把请求变成 CaptureRequest\n分配 frameNumber\n取输出 buffer\n登记 InFlightRequest\n调 HAL 的 processCaptureRequest\n\nHAL 是执行者\n\n处理请求\n还 result metadata\n还 output/input buffer\n发 shutter 通知\n\n三条流\n流\n方向\n内容\n\nmetadata\n请求向下，结果向上\nsettings / capture result\n\nbuffer\n空 buffer 向下，填充后的 buffer 向上\n图像数据\n\ncallback\nHAL 向上\nprocessCaptureResult / notify(SHUTTER) / error\n\n关键：metadata 和 buffer 是两条独立的流，靠 frameNumber 对齐。\nshutter 是同步点：buffer 和 metadata 都可能先到，但通常要等 shutter 到了再一起放行给 App。\n\n两个账本\nCaptureRequest：这次请求长什么样（settings、streams、resultExtras）。\nInFlightRequest：这一帧还欠什么（还差几个 buffer、metadata 到没到、shutter 到没到）。\n\n非核心（先知道有这回事）\nHAL 可能是 AIDL 或 HIDL；metadata 可能走 FMQ。\nbuffer 可能由框架管理，也可能由 HAL 通过 requestStreamBuffers 主动要。\n这些后面会单独讲，现在不用记。"
+  },
+  "01": {
+    "sections": [
+      {
+        "id": "s1",
+        "titleHtml": "核心",
+        "titlePlain": "核心",
+        "isNoncore": false,
+        "html": "<ol>\n<li>\n<p><strong>两级 ID</strong></p>\n<ul>\n<li><a class=\"term term-mono\" href=\"../terms/stream-id.html\" data-term=\"stream-id\">streamId</a>：哪条流。HAL 的 <a class=\"term term-mono\" href=\"../terms/configure-streams.html\" data-term=\"configure-streams\">configureStreams</a> 和 <code>processCaptureRequest</code> 都用它。</li>\n<li><a class=\"term term-mono\" href=\"../terms/surface-id.html\" data-term=\"surface-id\">surfaceId</a>：这条流里的哪个 Surface。</li>\n<li><code>mStreamMap</code>：<code>SurfaceKey → {streamId, surfaceId}</code>。</li>\n<li><a class=\"term term-mono\" href=\"../terms/surface-map.html\" data-term=\"surface-map\">SurfaceMap</a>：<code>streamId → [surfaceId...]</code>，提交 request 时用。</li>\n</ul>\n</li>\n<li>\n<p><strong><code>endConfigure</code> 才真正配置 HAL</strong></p>\n<ul>\n<li><a class=\"term term-mono\" href=\"../terms/camera3-device.html\" data-term=\"camera3-device\">Camera3Device</a> 组装 <code>camera_stream_configuration</code>。</li>\n<li><a class=\"term\" href=\"../terms/aidl.html\" data-term=\"aidl\">AIDL</a> 调 <code>ICameraDeviceSession.configureStreams</code>。</li>\n<li>HAL 返回 <a class=\"term term-mono\" href=\"../terms/hal-stream.html\" data-term=\"hal-stream\">HalStream[]</a>，框架写回：\n<ul>\n<li><code>overrideFormat</code> / <code>overrideDataSpace</code></li>\n<li><code>producerUsage</code> / <code>consumerUsage</code></li>\n<li><a class=\"term term-mono\" href=\"../terms/max-buffers.html\" data-term=\"max-buffers\">maxBuffers</a></li>\n<li><code>supportOffline</code></li>\n<li><a class=\"term term-mono\" href=\"../terms/hal-managed.html\" data-term=\"hal-managed\">enableHalBufferManager</a></li>\n</ul>\n</li>\n</ul>\n</li>\n<li>\n<p><strong>HAL 管 buffer 的流</strong></p>\n<ul>\n<li><code>HalStream.enableHalBufferManager</code> 为 true（或 session 级开关打开）时，\n该 stream 进入 <code>mHalBufManagedStreamIds</code>。</li>\n<li>提交 request 时，这条流的 output buffer 是空位：\n<code>buffer = nullptr</code>、<code>bufferId = 0</code>。</li>\n<li>HAL 之后用 <a class=\"term term-mono\" href=\"../terms/request-stream-buffers.html\" data-term=\"request-stream-buffers\">requestStreamBuffers</a> 主动要；结果用 <a class=\"term term-mono\" href=\"../terms/buffer-id.html\" data-term=\"buffer-id\">bufferId</a> 归还。</li>\n</ul>\n</li>\n<li>\n<p><strong>提交 request 时</strong></p>\n<ul>\n<li><a class=\"term term-mono\" href=\"../terms/camera-device-client.html\" data-term=\"camera-device-client\">CameraDeviceClient</a> 把 Surface 查成 <code>{streamId, surfaceId}</code>。</li>\n<li>输出流列表写进 <a class=\"term term-mono\" href=\"../terms/output-streams.html\" data-term=\"output-streams\">ANDROID_REQUEST_OUTPUT_STREAMS</a>。</li>\n<li><code>Camera3Device</code> 按 streamId 找到 <code>Camera3OutputStream</code>。</li>\n</ul>\n</li>\n</ol>\n"
+      },
+      {
+        "id": "s2",
+        "titleHtml": "非核心（先知道有这回事）",
+        "titlePlain": "非核心（先知道有这回事）",
+        "isNoncore": true,
+        "html": "<ul>\n<li>HAL 通常只能改写 <code>IMPLEMENTATION_DEFINED</code> 的 format/dataspace。</li>\n<li><a class=\"term term-mono\" href=\"../terms/max-buffers.html\" data-term=\"max-buffers\">maxBuffers</a> 限制同时发出去的 buffer 数，<a class=\"term term-mono\" href=\"../terms/request-stream-buffers.html\" data-term=\"request-stream-buffers\">requestStreamBuffers</a> 会检查。</li>\n<li><a class=\"term\" href=\"../terms/shared-stream.html\" data-term=\"shared-stream\">shared stream</a> 才可能一条 stream 对应多个 Surface，由 <code>StreamSplitter</code> 分发。</li>\n<li>具体函数名不用背，知识库第 4 节有。</li>\n</ul>\n"
+      }
+    ],
+    "aiText": "核心\n两级 ID\n\nstreamId：哪条流。HAL 的 configureStreams 和 processCaptureRequest 都用它。\nsurfaceId：这条流里的哪个 Surface。\nmStreamMap：SurfaceKey → {streamId, surfaceId}。\nSurfaceMap：streamId → [surfaceId...]，提交 request 时用。\n\nendConfigure 才真正配置 HAL\n\nCamera3Device 组装 camera_stream_configuration。\nAIDL 调 ICameraDeviceSession.configureStreams。\nHAL 返回 HalStream[]，框架写回：\n\noverrideFormat / overrideDataSpace\nproducerUsage / consumerUsage\nmaxBuffers\nsupportOffline\nenableHalBufferManager\n\nHAL 管 buffer 的流\n\nHalStream.enableHalBufferManager 为 true（或 session 级开关打开）时，\n该 stream 进入 mHalBufManagedStreamIds。\n提交 request 时，这条流的 output buffer 是空位：\nbuffer = nullptr、bufferId = 0。\nHAL 之后用 requestStreamBuffers 主动要；结果用 bufferId 归还。\n\n提交 request 时\n\nCameraDeviceClient 把 Surface 查成 {streamId, surfaceId}。\n输出流列表写进 ANDROID_REQUEST_OUTPUT_STREAMS。\nCamera3Device 按 streamId 找到 Camera3OutputStream。\n\n非核心（先知道有这回事）\nHAL 通常只能改写 IMPLEMENTATION_DEFINED 的 format/dataspace。\nmaxBuffers 限制同时发出去的 buffer 数，requestStreamBuffers 会检查。\nshared stream 才可能一条 stream 对应多个 Surface，由 StreamSplitter 分发。\n具体函数名不用背，知识库第 4 节有。"
+  },
+  "02a": {
+    "sections": [
+      {
+        "id": "s1",
+        "titleHtml": "核心",
+        "titlePlain": "核心",
+        "isNoncore": false,
+        "html": "<p>App 层有四个常见入口，但到 CameraService 只差两个维度：</p>\n<div class=\"table-wrap\"><table class=\"compare-table\">\n<thead>\n<tr>\n<th>App API</th>\n<th>Service 入口</th>\n<th><code>streaming</code></th>\n<th>list 大小</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><code>capture()</code></td>\n<td><code>submitRequestList</code></td>\n<td>false</td>\n<td>1</td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/capture-burst.html\" data-term=\"capture-burst\">captureBurst()</a></td>\n<td><code>submitRequestList</code></td>\n<td>false</td>\n<td>N</td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/repeating-request.html\" data-term=\"repeating-request\">setRepeatingRequest()</a></td>\n<td><code>submitRequestList</code></td>\n<td>true</td>\n<td>1</td>\n</tr>\n<tr>\n<td><code>setRepeatingBurst()</code></td>\n<td><code>submitRequestList</code></td>\n<td>true</td>\n<td>N</td>\n</tr>\n</tbody>\n</table></div>\n<p>所以真正决定行为的是：</p>\n<ol>\n<li><strong>list 里有几个 request</strong>：1 个还是 N 个（burst）。</li>\n<li><strong><code>streaming</code> 是 true 还是 false</strong>：\n<ul>\n<li><code>false</code> → 进 <code>mRequestQueue</code>，发完就停。</li>\n<li><code>true</code> → 进 <code>mRepeatingRequests</code>，框架循环提交。</li>\n</ul>\n</li>\n</ol>\n"
+      },
+      {
+        "id": "s2",
+        "titleHtml": "一次 burst 怎么走",
+        "titlePlain": "一次 burst 怎么走",
+        "isNoncore": false,
+        "html": "<ol>\n<li><code>submitRequestList</code> 遍历 list，为每个 request 生成：\n<ul>\n<li><code>PhysicalCameraSettingsList</code></li>\n<li><a class=\"term term-mono\" href=\"../terms/surface-map.html\" data-term=\"surface-map\">SurfaceMap</a></li>\n</ul>\n</li>\n<li><code>Camera3Device::convertMetadataListToRequestListLocked()</code> 为每个 request 创建\n<a class=\"term term-mono\" href=\"../terms/capture-request.html\" data-term=\"capture-request\">CaptureRequest</a>：\n<ul>\n<li><code>burstId = burstId++</code></li>\n<li><a class=\"term term-mono\" href=\"../terms/request-id.html\" data-term=\"request-id\">requestId</a> 来自 metadata（同一个提交 list 通常共用一个 requestId）</li>\n</ul>\n</li>\n<li>如果是 <code>streaming=false</code>，整个 list 进 <code>mRequestQueue</code>。</li>\n<li>RequestThread 按顺序取，取一个分配一个 <a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a>。</li>\n</ol>\n"
+      },
+      {
+        "id": "s3",
+        "titleHtml": "repeating 怎么循环",
+        "titlePlain": "repeating 怎么循环",
+        "isNoncore": false,
+        "html": "<p><code>setRepeating*</code> 把整个 list 存进 <a class=\"term term-mono\" href=\"../terms/repeating-request.html\" data-term=\"repeating-request\">mRepeatingRequests</a>，它不是“HAL 自己循环”。</p>\n<p><code>RequestThread::waitForNextRequestLocked()</code> 的逻辑：</p>\n<ul>\n<li>如果 <code>mRequestQueue</code> 为空，且 <code>mRepeatingRequests</code> 非空：\n<ul>\n<li>取 repeating list 的第一项作为本次请求；</li>\n<li>把剩余项插入 <code>mRequestQueue</code>；</li>\n<li>下一轮继续。</li>\n</ul>\n</li>\n<li>所以 repeating 是<strong>框架每取一帧就重新入队</strong>。</li>\n</ul>\n"
+      },
+      {
+        "id": "s4",
+        "titleHtml": "非核心（先知道有这回事）",
+        "titlePlain": "非核心（先知道有这回事）",
+        "isNoncore": true,
+        "html": "<ul>\n<li>burst 内每帧用 <a class=\"term term-mono\" href=\"../terms/burst-id.html\" data-term=\"burst-id\">burstId</a> 区分，但 <a class=\"term term-mono\" href=\"../terms/request-id.html\" data-term=\"request-id\">requestId</a> 可能相同。</li>\n<li><code>cancelRequest</code>、<code>flush</code> 会清队列/repeating，后面异常课再讲。</li>\n<li>HFR 的 batch 是另一个维度，2C 再讲。</li>\n</ul>\n"
+      }
+    ],
+    "aiText": "核心\nApp 层有四个常见入口，但到 CameraService 只差两个维度：\n\nApp API\nService 入口\nstreaming\nlist 大小\n\ncapture()\nsubmitRequestList\nfalse\n1\n\ncaptureBurst()\nsubmitRequestList\nfalse\nN\n\nsetRepeatingRequest()\nsubmitRequestList\ntrue\n1\n\nsetRepeatingBurst()\nsubmitRequestList\ntrue\nN\n\n所以真正决定行为的是：\n\nlist 里有几个 request：1 个还是 N 个（burst）。\nstreaming 是 true 还是 false：\n\nfalse → 进 mRequestQueue，发完就停。\ntrue → 进 mRepeatingRequests，框架循环提交。\n\n一次 burst 怎么走\nsubmitRequestList 遍历 list，为每个 request 生成：\n\nPhysicalCameraSettingsList\nSurfaceMap\n\nCamera3Device::convertMetadataListToRequestListLocked() 为每个 request 创建\nCaptureRequest：\n\nburstId = burstId++\nrequestId 来自 metadata（同一个提交 list 通常共用一个 requestId）\n\n如果是 streaming=false，整个 list 进 mRequestQueue。\nRequestThread 按顺序取，取一个分配一个 frameNumber。\n\nrepeating 怎么循环\nsetRepeating* 把整个 list 存进 mRepeatingRequests，它不是“HAL 自己循环”。\nRequestThread::waitForNextRequestLocked() 的逻辑：\n\n如果 mRequestQueue 为空，且 mRepeatingRequests 非空：\n\n取 repeating list 的第一项作为本次请求；\n把剩余项插入 mRequestQueue；\n下一轮继续。\n\n所以 repeating 是框架每取一帧就重新入队。\n\n非核心（先知道有这回事）\nburst 内每帧用 burstId 区分，但 requestId 可能相同。\ncancelRequest、flush 会清队列/repeating，后面异常课再讲。\nHFR 的 batch 是另一个维度，2C 再讲。"
+  },
+  "02b": {
+    "sections": [
+      {
+        "id": "s1",
+        "titleHtml": "核心",
+        "titlePlain": "核心",
+        "isNoncore": false,
+        "html": "<p>这两个东西经常被混在一起，但它们是两条不同的路：</p>\n<div class=\"table-wrap\"><table class=\"compare-table\">\n<thead>\n<tr>\n<th></th>\n<th>reprocess</th>\n<th>ZSL</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>本质</td>\n<td>带<strong>输入 buffer</strong> 的请求</td>\n<td>普通请求 + 特殊 settings</td>\n</tr>\n<tr>\n<td>谁提供输入</td>\n<td>App 先把图像放进 input Surface</td>\n<td>HAL 内部 ZSL 队列里已有的帧</td>\n</tr>\n<tr>\n<td>API</td>\n<td><a class=\"term term-mono\" href=\"../terms/reprocess.html\" data-term=\"reprocess\">createReprocessCaptureRequest()</a> + <code>capture()</code></td>\n<td>普通 <code>capture()</code>，settings 里 <code>CONTROL_ENABLE_ZSL=true</code></td>\n</tr>\n<tr>\n<td>能否 repeating</td>\n<td>不能</td>\n<td>可以（但通常 still capture 用一次性）</td>\n</tr>\n</tbody>\n</table></div>\n<h3>reprocess 怎么走</h3>\n<ol>\n<li>App 先配置一个 input stream（通常来自 input <code>ImageReader</code> 的 Surface）。</li>\n<li><code>createReprocessCaptureRequest(TotalCaptureResult)</code> 创建请求，\n<code>mIsReprocess = true</code>。</li>\n<li><a class=\"term term-mono\" href=\"../terms/camera-device-client.html\" data-term=\"camera-device-client\">CameraDeviceClient</a> 校验：\n<ul>\n<li>input stream 已配置；</li>\n<li>不是 streaming；</li>\n<li>只允许一个物理相机。</li>\n</ul>\n</li>\n<li>metadata 里加 <a class=\"term term-mono\" href=\"../terms/input-streams.html\" data-term=\"input-streams\">ANDROID_REQUEST_INPUT_STREAMS</a>。</li>\n<li><code>Camera3Device::createCaptureRequest()</code> 读出这个 tag，设置\n<code>CaptureRequest::mInputStream</code>，然后 erase 掉。</li>\n<li><a class=\"term term-mono\" href=\"../terms/request-thread.html\" data-term=\"request-thread\">RequestThread</a> 从 input stream 取一个输入 buffer。</li>\n<li><a class=\"term term-mono\" href=\"../terms/prepare-hal-requests.html\" data-term=\"prepare-hal-requests\">prepareHalRequests()</a> 把它填进 <code>halRequest-&gt;input_buffer</code>。</li>\n<li>HAL 处理完，在 <a class=\"term term-mono\" href=\"../terms/process-capture-result.html\" data-term=\"process-capture-result\">processCaptureResult</a> 里带回 input buffer；\n框架调 <code>returnInputBuffer()</code> 还给 input stream。</li>\n</ol>\n<h3>ZSL 怎么走</h3>\n<p>ZSL 不是独立的 service 请求类型，只是 metadata 语义：</p>\n<ul>\n<li><code>ANDROID_CONTROL_ENABLE_ZSL = TRUE</code></li>\n<li>通常 <code>ANDROID_CONTROL_CAPTURE_INTENT = STILL_CAPTURE</code></li>\n</ul>\n<p><code>prepareHalRequests()</code> 会读这两个 tag，在 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a> 里记：</p>\n<ul>\n<li><code>stillCapture</code></li>\n<li><a class=\"term term-mono\" href=\"../terms/zsl.html\" data-term=\"zsl\">zslCapture</a></li>\n</ul>\n<p>HAL 可能从内部 ZSL ring buffer 里挑一帧已经曝光的图像，而不是等当前曝光。\n框架用独立的 result/shutter 顺序计数器检查 ZSL 帧。</p>\n"
+      },
+      {
+        "id": "s2",
+        "titleHtml": "非核心（先知道有这回事）",
+        "titlePlain": "非核心（先知道有这回事）",
+        "isNoncore": true,
+        "html": "<ul>\n<li>reprocess 不支持多物理相机，也不支持 repeating。</li>\n<li>ZSL 需要 HAL 支持；不是所有设备都有。</li>\n<li>ZSL 的 buffer 仍然走普通 output stream，不需要 App 提供输入 buffer。</li>\n</ul>\n"
+      }
+    ],
+    "aiText": "核心\n这两个东西经常被混在一起，但它们是两条不同的路：\n\nreprocess\nZSL\n\n本质\n带输入 buffer 的请求\n普通请求 + 特殊 settings\n\n谁提供输入\nApp 先把图像放进 input Surface\nHAL 内部 ZSL 队列里已有的帧\n\nAPI\ncreateReprocessCaptureRequest() + capture()\n普通 capture()，settings 里 CONTROL_ENABLE_ZSL=true\n\n能否 repeating\n不能\n可以（但通常 still capture 用一次性）\n\nreprocess 怎么走\n\nApp 先配置一个 input stream（通常来自 input ImageReader 的 Surface）。\ncreateReprocessCaptureRequest(TotalCaptureResult) 创建请求，\nmIsReprocess = true。\nCameraDeviceClient 校验：\n\ninput stream 已配置；\n不是 streaming；\n只允许一个物理相机。\n\nmetadata 里加 ANDROID_REQUEST_INPUT_STREAMS。\nCamera3Device::createCaptureRequest() 读出这个 tag，设置\nCaptureRequest::mInputStream，然后 erase 掉。\nRequestThread 从 input stream 取一个输入 buffer。\nprepareHalRequests() 把它填进 halRequest->input_buffer。\nHAL 处理完，在 processCaptureResult 里带回 input buffer；\n框架调 returnInputBuffer() 还给 input stream。\n\nZSL 怎么走\nZSL 不是独立的 service 请求类型，只是 metadata 语义：\n\nANDROID_CONTROL_ENABLE_ZSL = TRUE\n通常 ANDROID_CONTROL_CAPTURE_INTENT = STILL_CAPTURE\n\nprepareHalRequests() 会读这两个 tag，在 InFlightRequest 里记：\n\nstillCapture\nzslCapture\n\nHAL 可能从内部 ZSL ring buffer 里挑一帧已经曝光的图像，而不是等当前曝光。\n框架用独立的 result/shutter 顺序计数器检查 ZSL 帧。\n\n非核心（先知道有这回事）\nreprocess 不支持多物理相机，也不支持 repeating。\nZSL 需要 HAL 支持；不是所有设备都有。\nZSL 的 buffer 仍然走普通 output stream，不需要 App 提供输入 buffer。"
+  },
+  "02c": {
+    "sections": [
+      {
+        "id": "s1",
+        "titleHtml": "HFR 是什么",
+        "titlePlain": "HFR 是什么",
+        "isNoncore": false,
+        "html": "<p>HFR = High Frame Rate，高帧率视频，典型场景是 120fps / 240fps 慢动作。</p>\n<p>普通 session 是“一帧一个 request”；HFR 是“一次把多帧打包成一批交给 HAL”，\n目的是降低每帧的调度和 callback 开销。</p>\n"
+      },
+      {
+        "id": "s2",
+        "titleHtml": "App 怎么操作",
+        "titlePlain": "App 怎么操作",
+        "isNoncore": false,
+        "html": "<ol>\n<li>用 <code>CameraDevice.createConstrainedHighSpeedCaptureSession(outputs, ...)</code>\n创建<strong>受限高速会话</strong>，不是普通 <code>createCaptureSession</code>。</li>\n<li>用 <code>TEMPLATE_RECORD</code> 创建 request，设置高帧率范围，例如\n<code>CONTROL_AE_TARGET_FPS_RANGE = (120, 120)</code>，并加上 preview / recorder 的 Surface。</li>\n<li>调 <code>session.createHighSpeedRequestList(request)</code> 生成一组请求。</li>\n<li>调 <code>session.setRepeatingBurst(list, callback, handler)</code> 开始循环。</li>\n</ol>\n<p>App 不直接设置 batch size；batch size 由 HAL 能力和 FPS 配置决定。</p>\n"
+      },
+      {
+        "id": "s3",
+        "titleHtml": "核心",
+        "titlePlain": "核心",
+        "isNoncore": false,
+        "html": "<p>HFR 不是新的请求 API，而是 <strong><a class=\"term\" href=\"../terms/constrained-high-speed-session.html\" data-term=\"constrained-high-speed-session\">constrained high speed session</a></strong> 下的\n一种提交方式：</p>\n<ul>\n<li>App 用 <code>CameraConstrainedHighSpeedCaptureSession</code>。</li>\n<li>仍然走 <a class=\"term term-mono\" href=\"../terms/repeating-request.html\" data-term=\"repeating-request\">setRepeatingBurst</a> / <code>submitRequestList</code>。</li>\n<li>区别是：框架一次向 HAL 提交<strong>一批</strong> request，而不是一帧一帧提交。</li>\n</ul>\n<h3>batch size 从哪来</h3>\n<p><a class=\"term term-mono\" href=\"../terms/camera3-device.html\" data-term=\"camera3-device\">Camera3Device</a> 发现当前是 constrained high speed 配置后：</p>\n<ul>\n<li><code>convertMetadataListToRequestListLocked()</code> 调 <code>applyMaxBatchSizeLocked()</code>。</li>\n<li>根据 HAL 的 <code>ANDROID_CONTROL_AVAILABLE_HIGH_SPEED_VIDEO_CONFIGURATIONS</code>\n和请求里的 <code>AE_TARGET_FPS_RANGE</code> 算出 <code>batchSize</code>。</li>\n<li>把这个值写到 video stream 和 batch 内第一个 request 的 <a class=\"term term-mono\" href=\"../terms/hfr.html\" data-term=\"hfr\">mBatchSize</a>。</li>\n</ul>\n<p>普通 session 的 <code>mBatchSize</code> 是 1；HFR 可能是 8 / 16 / 32，取决于 HAL。</p>\n<h3>RequestThread 怎么处理 batch</h3>\n<ol>\n<li><a class=\"term term-mono\" href=\"../terms/request-thread.html\" data-term=\"request-thread\">waitForNextRequestBatch()</a> 一次凑齐 <code>mBatchSize</code> 个 request。</li>\n<li><a class=\"term term-mono\" href=\"../terms/prepare-hal-requests.html\" data-term=\"prepare-hal-requests\">prepareHalRequests()</a> 为每个 request 取 buffer、登记 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a>。</li>\n<li><code>sendRequestsBatch()</code> 调 <a class=\"term\" href=\"../terms/aidl.html\" data-term=\"aidl\">AIDL</a> 的 <code>processCaptureRequest</code>，\n一次传入多个 <a class=\"term term-mono\" href=\"../terms/capture-request.html\" data-term=\"capture-request\">CaptureRequest</a>。</li>\n<li>HAL 返回实际处理了多少个（<code>numRequests</code>）。</li>\n</ol>\n<h3>为什么 App 不会收到 8 次回调</h3>\n<p><code>registerInFlight()</code> 时：</p>\n<ul>\n<li>batch 内<strong>最后一个</strong> request：<code>hasCallback = true</code></li>\n<li>前面的 request：<code>hasCallback = false</code></li>\n</ul>\n<p>所以：</p>\n<ul>\n<li>App 通常只收到 <strong>1 次</strong> <code>onCaptureStarted</code> / <code>onResultReceived</code>（batch 最后一帧）。</li>\n<li>但 8 个 buffer 仍然都会回到 Surface 的消费者。</li>\n<li>前面的 metadata 仍然会被框架处理，用于顺序检查/统计，只是不下发 App。</li>\n</ul>\n<p>目的：减少 callback 压力，避免 HFR 下每秒几百次回调。</p>\n"
+      },
+      {
+        "id": "s4",
+        "titleHtml": "和 captureBurst 的区别",
+        "titlePlain": "和 captureBurst 的区别",
+        "isNoncore": false,
+        "html": "<p>它们看起来都像“多帧”，但不在一个层面：</p>\n<div class=\"table-wrap\"><table class=\"compare-table\">\n<thead>\n<tr>\n<th></th>\n<th><a class=\"term term-mono\" href=\"../terms/capture-burst.html\" data-term=\"capture-burst\">captureBurst</a></th>\n<th>HFR</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>层面</td>\n<td>App 的“连拍”</td>\n<td>constrained session 的“高帧率批量提交”</td>\n</tr>\n<tr>\n<td>Session</td>\n<td>普通 capture session</td>\n<td><a class=\"term\" href=\"../terms/constrained-high-speed-session.html\" data-term=\"constrained-high-speed-session\">constrained high speed session</a></td>\n</tr>\n<tr>\n<td>App 调用</td>\n<td><code>captureBurst(list)</code></td>\n<td><code>createHighSpeedRequestList()</code> + <a class=\"term term-mono\" href=\"../terms/repeating-request.html\" data-term=\"repeating-request\">setRepeatingBurst()</a></td>\n</tr>\n<tr>\n<td>一次性/循环</td>\n<td>一次性</td>\n<td>通常循环</td>\n</tr>\n<tr>\n<td>到 HAL</td>\n<td>一帧一个 <code>processCaptureRequest</code></td>\n<td>一批一个 <code>processCaptureRequest</code></td>\n</tr>\n<tr>\n<td>App callback</td>\n<td>每帧都有</td>\n<td>只有 batch 最后一帧</td>\n</tr>\n<tr>\n<td>目的</td>\n<td>连拍照片，每帧独立</td>\n<td>高帧率视频，降低调度/callback 开销</td>\n</tr>\n</tbody>\n</table></div>\n<p>一句话：</p>\n<blockquote>\n<p><strong>captureBurst 是“拍多张”；HFR 是“把多帧打包送进 HAL”。</strong></p>\n</blockquote>\n<p>更准确地说：<strong>HFR 的 App 入口就是 <code>setRepeatingBurst</code></strong>，它不是 <code>captureBurst</code>\n的变种。区别在于：</p>\n<ul>\n<li>普通 <code>setRepeatingBurst</code>：普通 session，batch size 1，每帧都回调。</li>\n<li>HFR：constrained high speed session，batch size N，一次提交多帧，只有最后一帧回调。</li>\n</ul>\n"
+      },
+      {
+        "id": "s5",
+        "titleHtml": "非核心（先知道有这回事）",
+        "titlePlain": "非核心（先知道有这回事）",
+        "isNoncore": true,
+        "html": "<ul>\n<li>batch size 受 HAL 版本和 <code>batch_size_max</code> 限制。</li>\n<li>如果凑不齐一个 batch，框架会把这一批按错误清理。</li>\n<li>HFR 只适用于 <a class=\"term\" href=\"../terms/constrained-high-speed-session.html\" data-term=\"constrained-high-speed-session\">constrained high speed session</a>，普通 session 不会这样批处理。</li>\n</ul>\n"
+      }
+    ],
+    "aiText": "HFR 是什么\nHFR = High Frame Rate，高帧率视频，典型场景是 120fps / 240fps 慢动作。\n普通 session 是“一帧一个 request”；HFR 是“一次把多帧打包成一批交给 HAL”，\n目的是降低每帧的调度和 callback 开销。\n\nApp 怎么操作\n用 CameraDevice.createConstrainedHighSpeedCaptureSession(outputs, ...)\n创建受限高速会话，不是普通 createCaptureSession。\n用 TEMPLATE_RECORD 创建 request，设置高帧率范围，例如\nCONTROL_AE_TARGET_FPS_RANGE = (120, 120)，并加上 preview / recorder 的 Surface。\n调 session.createHighSpeedRequestList(request) 生成一组请求。\n调 session.setRepeatingBurst(list, callback, handler) 开始循环。\n\nApp 不直接设置 batch size；batch size 由 HAL 能力和 FPS 配置决定。\n\n核心\nHFR 不是新的请求 API，而是 constrained high speed session 下的\n一种提交方式：\n\nApp 用 CameraConstrainedHighSpeedCaptureSession。\n仍然走 setRepeatingBurst / submitRequestList。\n区别是：框架一次向 HAL 提交一批 request，而不是一帧一帧提交。\n\nbatch size 从哪来\nCamera3Device 发现当前是 constrained high speed 配置后：\n\nconvertMetadataListToRequestListLocked() 调 applyMaxBatchSizeLocked()。\n根据 HAL 的 ANDROID_CONTROL_AVAILABLE_HIGH_SPEED_VIDEO_CONFIGURATIONS\n和请求里的 AE_TARGET_FPS_RANGE 算出 batchSize。\n把这个值写到 video stream 和 batch 内第一个 request 的 mBatchSize。\n\n普通 session 的 mBatchSize 是 1；HFR 可能是 8 / 16 / 32，取决于 HAL。\nRequestThread 怎么处理 batch\n\nwaitForNextRequestBatch() 一次凑齐 mBatchSize 个 request。\nprepareHalRequests() 为每个 request 取 buffer、登记 InFlightRequest。\nsendRequestsBatch() 调 AIDL 的 processCaptureRequest，\n一次传入多个 CaptureRequest。\nHAL 返回实际处理了多少个（numRequests）。\n\n为什么 App 不会收到 8 次回调\nregisterInFlight() 时：\n\nbatch 内最后一个 request：hasCallback = true\n前面的 request：hasCallback = false\n\n所以：\n\nApp 通常只收到 1 次 onCaptureStarted / onResultReceived（batch 最后一帧）。\n但 8 个 buffer 仍然都会回到 Surface 的消费者。\n前面的 metadata 仍然会被框架处理，用于顺序检查/统计，只是不下发 App。\n\n目的：减少 callback 压力，避免 HFR 下每秒几百次回调。\n\n和 captureBurst 的区别\n它们看起来都像“多帧”，但不在一个层面：\n\ncaptureBurst\nHFR\n\n层面\nApp 的“连拍”\nconstrained session 的“高帧率批量提交”\n\nSession\n普通 capture session\nconstrained high speed session\n\nApp 调用\ncaptureBurst(list)\ncreateHighSpeedRequestList() + setRepeatingBurst()\n\n一次性/循环\n一次性\n通常循环\n\n到 HAL\n一帧一个 processCaptureRequest\n一批一个 processCaptureRequest\n\nApp callback\n每帧都有\n只有 batch 最后一帧\n\n目的\n连拍照片，每帧独立\n高帧率视频，降低调度/callback 开销\n\n一句话：\n\ncaptureBurst 是“拍多张”；HFR 是“把多帧打包送进 HAL”。\n\n更准确地说：HFR 的 App 入口就是 setRepeatingBurst，它不是 captureBurst\n的变种。区别在于：\n\n普通 setRepeatingBurst：普通 session，batch size 1，每帧都回调。\nHFR：constrained high speed session，batch size N，一次提交多帧，只有最后一帧回调。\n\n非核心（先知道有这回事）\nbatch size 受 HAL 版本和 batch_size_max 限制。\n如果凑不齐一个 batch，框架会把这一批按错误清理。\nHFR 只适用于 constrained high speed session，普通 session 不会这样批处理。"
+  },
+  "03": {
+    "sections": [
+      {
+        "id": "s1",
+        "titleHtml": "一句话",
+        "titlePlain": "一句话",
+        "isNoncore": false,
+        "html": "<p><a class=\"term term-mono\" href=\"../terms/camera-device-client.html\" data-term=\"camera-device-client\">CameraDeviceClient</a> 是<strong>翻译官</strong>，不是搬运工：</p>\n<blockquote class=\"key-quote\">\n<p>它把 App 的 request 翻译成「metadata list + SurfaceMap」，然后交给\n<a class=\"term term-mono\" href=\"../terms/camera3-device.html\" data-term=\"camera3-device\">Camera3Device</a>；它不分配 frameNumber，也不取 buffer。</p>\n</blockquote>\n"
+      },
+      {
+        "id": "s2",
+        "titleHtml": "核心",
+        "titlePlain": "核心",
+        "isNoncore": false,
+        "html": "<h3>1. 翻译 Surface</h3>\n<p>App 的 request 里可能有：</p>\n<ul>\n<li><code>mSurfaceList</code>：直接给 <code>Surface</code></li>\n<li><code>mStreamIdxList</code> + <code>mSurfaceIdxList</code>：给 streamId / surfaceId</li>\n</ul>\n<p><code>CameraDeviceClient::insertSurfaceLocked()</code> 用 <code>mStreamMap</code> 查：</p>\n<div class=\"diagram-block\"><pre>SurfaceKey → {streamId, surfaceId}</pre></div>\n<p>然后生成：</p>\n<div class=\"diagram-block\"><pre>SurfaceMap: streamId → [surfaceId...]\noutputStreamIds: [streamId...]</pre></div>\n<h3>2. 补 framework 生成的 metadata</h3>\n<p>对第一项（逻辑相机）的 metadata 写入：</p>\n<ul>\n<li><a class=\"term term-mono\" href=\"../terms/output-streams.html\" data-term=\"output-streams\">ANDROID_REQUEST_OUTPUT_STREAMS</a>：这次 request 要哪些输出流</li>\n<li><a class=\"term term-mono\" href=\"../terms/input-streams.html\" data-term=\"input-streams\">ANDROID_REQUEST_INPUT_STREAMS</a>：只有 reprocess 才写</li>\n<li><a class=\"term term-mono\" href=\"../terms/request-id.html\" data-term=\"request-id\">ANDROID_REQUEST_ID</a>：App 可见的 request id</li>\n</ul>\n<p>注意：<code>requestId</code> 是这次提交 list 的编号；<a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a> 要到 RequestThread 才分配。</p>\n<h3>为什么 metadata 里还要有 OUTPUT_STREAMS</h3>\n<p>关键：<strong>这个 tag 不是给 HAL 的，HAL 看不到。</strong></p>\n<p>流程是：</p>\n<div class=\"diagram-block\"><pre>App 只给 Surface\n  → CameraDeviceClient 推导出 outputStreamIds\n  → 写进 ANDROID_REQUEST_OUTPUT_STREAMS（内部施工单）\n  → Camera3Device::createCaptureRequest() 读它，找到 Camera3OutputStream\n  → 建好 CaptureRequest::mOutputStreams / mOutputSurfaces\n  → erase 掉这个 tag\n  → RequestThread 再取 buffer\n  → HAL 只看到 settings + output_buffers[]</pre></div>\n<p>所以它不是“再描述一次 buffer”，而是：</p>\n<ul>\n<li>提交时 buffer 还不存在，只有 Surface；</li>\n<li><a class=\"term term-mono\" href=\"../terms/camera3-device.html\" data-term=\"camera3-device\">Camera3Device</a> 需要先知道“这次要哪些流”，才能去准备 buffer；</li>\n<li><a class=\"term term-mono\" href=\"../terms/surface-map.html\" data-term=\"surface-map\">SurfaceMap</a> 只提供 <code>streamId → surfaceId</code>，还需要一份“stream 列表”；</li>\n<li>API1 路径只传 metadata，也靠这个 tag 告诉 <code>Camera3Device</code> 输出流。</li>\n</ul>\n<p>一个类比：<code>OUTPUT_STREAMS</code> 是给 <code>Camera3Device</code> 的<strong>施工单</strong>，\nHAL 最终收到的是<strong>实际的托盘（buffer）</strong>，不是施工单。</p>\n<h3>3. 组装物理相机 settings</h3>\n<p><code>PhysicalCameraSettingsList</code>：</p>\n<ul>\n<li>第一项必须是逻辑相机</li>\n<li>后面是物理相机</li>\n<li>物理相机的 settings 会按 <code>AVAILABLE_PHYSICAL_CAMERA_REQUEST_KEYS</code> 过滤</li>\n<li>物理相机 id 必须出现在本次 request 的输出流里</li>\n</ul>\n<h3>4. 分流</h3>\n<div class=\"code-block\"><div class=\"code-bar\"><span class=\"code-lang\">C++</span><button type=\"button\" class=\"code-copy\" aria-label=\"复制代码\">复制</button></div><pre><code>if (streaming) {\n    mDevice-&gt;setStreamingRequestList(...);  // 进 mRepeatingRequests\n} else {\n    mDevice-&gt;captureList(...);             // 进 mRequestQueue\n}</code></pre></div>\n"
+      },
+      {
+        "id": "s3",
+        "titleHtml": "为什么 requestId 和 frameNumber 会不一致",
+        "titlePlain": "为什么 requestId 和 frameNumber 会不一致",
+        "isNoncore": false,
+        "html": "<p>它们不是一套编号，分配时机和作用域都不同：</p>\n<div class=\"table-wrap\"><table class=\"compare-table\">\n<thead>\n<tr>\n<th></th>\n<th><a class=\"term term-mono\" href=\"../terms/request-id.html\" data-term=\"request-id\">requestId</a></th>\n<th><a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>谁分配</td>\n<td><a class=\"term term-mono\" href=\"../terms/camera-device-client.html\" data-term=\"camera-device-client\">CameraDeviceClient</a></td>\n<td><a class=\"term term-mono\" href=\"../terms/request-thread.html\" data-term=\"request-thread\">RequestThread</a></td>\n</tr>\n<tr>\n<td>什么时候</td>\n<td>App 提交时</td>\n<td>请求从队列取出、准备发 HAL 时</td>\n</tr>\n<tr>\n<td>作用域</td>\n<td>per client</td>\n<td>per camera device</td>\n</tr>\n<tr>\n<td>标识什么</td>\n<td>一次提交/一个请求对象</td>\n<td>一帧在 HAL 流水线里的顺序</td>\n</tr>\n</tbody>\n</table></div>\n<p>常见的不一致来源：</p>\n<ol>\n<li><strong>repeating</strong>：同一个 requestId 会循环很多次，每次拿到新的 frameNumber。</li>\n<li><strong>burst</strong>：一次提交里多个 request 可能共用一个 requestId，但每帧各有 frameNumber，\n用 <a class=\"term term-mono\" href=\"../terms/burst-id.html\" data-term=\"burst-id\">burstId</a> 区分第几帧。</li>\n<li><strong>HFR</strong>：一次批处理提交多帧，batch 内各帧都拿到自己的 frameNumber；\n只有最后一帧 <code>hasCallback = true</code>，但仍是一个 requestId 对应多帧。</li>\n<li><strong>shared session</strong>：多个 client 各有自己的 requestId 空间，但共享同一个\nCamera3Device 的 frameNumber 序列。</li>\n</ol>\n<p>补充：请求在出队前被 clear / cancel / flush 时，<code>RequestThread::clear()</code> 仍会给队列里的请求\n分配“本应使用的” <code>frameNumber = mFrameNumber++</code>，并以 <code>ERROR_CAMERA_REQUEST</code> 通知；\n<code>requestId</code> 也不会回收复用。所以两者不对应不是靠“取消时不分配 frameNumber”造成的。</p>\n<p>一个类比：</p>\n<ul>\n<li><code>requestId</code> 像<strong>快递单号</strong>：你这一次下单的编号。</li>\n<li><code>frameNumber</code> 像<strong>流水线工位号</strong>：每一帧实际进入 ISP 的顺序。</li>\n<li>一个订单可能有多件商品（burst），也可能循环下单（repeating），所以单号和工位号\n不是一一对应。</li>\n</ul>\n"
+      },
+      {
+        "id": "s4",
+        "titleHtml": "它不做什么",
+        "titlePlain": "它不做什么",
+        "isNoncore": false,
+        "html": "<ul>\n<li>不分配 <a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a></li>\n<li>不从 BufferQueue dequeue buffer</li>\n<li>不写 request FMQ（那是后面 <code>AidlHalInterface::processBatchCaptureRequests()</code> 做的）</li>\n<li>不决定 HFR batch size</li>\n</ul>\n<p>它只负责：<strong>校验、Surface→stream 映射、补 metadata、交给 Camera3Device。</strong></p>\n"
+      },
+      {
+        "id": "s5",
+        "titleHtml": "非核心（先知道有这回事）",
+        "titlePlain": "非核心（先知道有这回事）",
+        "isNoncore": true,
+        "html": "<ul>\n<li>权限校验、dynamic range profile 组合、sensor pixel mode 一致性都在这里做。</li>\n<li>composite stream（Depth/HEIC/JPEG_R）会在这里展开成多个内部 stream。</li>\n<li>结果方向的 FMQ（<a class=\"term term-mono\" href=\"../terms/fmq.html\" data-term=\"fmq\">mResultMetadataQueue</a>）是 client 自己的，和请求 FMQ 不是同一条。</li>\n</ul>\n"
+      }
+    ],
+    "aiText": "一句话\nCameraDeviceClient 是翻译官，不是搬运工：\n\n它把 App 的 request 翻译成「metadata list + SurfaceMap」，然后交给\nCamera3Device；它不分配 frameNumber，也不取 buffer。\n\n核心\n1. 翻译 Surface\nApp 的 request 里可能有：\n\nmSurfaceList：直接给 Surface\nmStreamIdxList + mSurfaceIdxList：给 streamId / surfaceId\n\nCameraDeviceClient::insertSurfaceLocked() 用 mStreamMap 查：\nSurfaceKey → {streamId, surfaceId}\n然后生成：\nSurfaceMap: streamId → [surfaceId...]\noutputStreamIds: [streamId...]\n2. 补 framework 生成的 metadata\n对第一项（逻辑相机）的 metadata 写入：\n\nANDROID_REQUEST_OUTPUT_STREAMS：这次 request 要哪些输出流\nANDROID_REQUEST_INPUT_STREAMS：只有 reprocess 才写\nANDROID_REQUEST_ID：App 可见的 request id\n\n注意：requestId 是这次提交 list 的编号；frameNumber 要到 RequestThread 才分配。\n为什么 metadata 里还要有 OUTPUT_STREAMS\n关键：这个 tag 不是给 HAL 的，HAL 看不到。\n流程是：\nApp 只给 Surface\n  → CameraDeviceClient 推导出 outputStreamIds\n  → 写进 ANDROID_REQUEST_OUTPUT_STREAMS（内部施工单）\n  → Camera3Device::createCaptureRequest() 读它，找到 Camera3OutputStream\n  → 建好 CaptureRequest::mOutputStreams / mOutputSurfaces\n  → erase 掉这个 tag\n  → RequestThread 再取 buffer\n  → HAL 只看到 settings + output_buffers[]\n所以它不是“再描述一次 buffer”，而是：\n\n提交时 buffer 还不存在，只有 Surface；\nCamera3Device 需要先知道“这次要哪些流”，才能去准备 buffer；\nSurfaceMap 只提供 streamId → surfaceId，还需要一份“stream 列表”；\nAPI1 路径只传 metadata，也靠这个 tag 告诉 Camera3Device 输出流。\n\n一个类比：OUTPUT_STREAMS 是给 Camera3Device 的施工单，\nHAL 最终收到的是实际的托盘（buffer），不是施工单。\n3. 组装物理相机 settings\nPhysicalCameraSettingsList：\n\n第一项必须是逻辑相机\n后面是物理相机\n物理相机的 settings 会按 AVAILABLE_PHYSICAL_CAMERA_REQUEST_KEYS 过滤\n物理相机 id 必须出现在本次 request 的输出流里\n\n4. 分流\nC++复制if (streaming) {\n    mDevice->setStreamingRequestList(...);  // 进 mRepeatingRequests\n} else {\n    mDevice->captureList(...);             // 进 mRequestQueue\n}\n\n为什么 requestId 和 frameNumber 会不一致\n它们不是一套编号，分配时机和作用域都不同：\n\nrequestId\nframeNumber\n\n谁分配\nCameraDeviceClient\nRequestThread\n\n什么时候\nApp 提交时\n请求从队列取出、准备发 HAL 时\n\n作用域\nper client\nper camera device\n\n标识什么\n一次提交/一个请求对象\n一帧在 HAL 流水线里的顺序\n\n常见的不一致来源：\n\nrepeating：同一个 requestId 会循环很多次，每次拿到新的 frameNumber。\nburst：一次提交里多个 request 可能共用一个 requestId，但每帧各有 frameNumber，\n用 burstId 区分第几帧。\nHFR：一次批处理提交多帧，batch 内各帧都拿到自己的 frameNumber；\n只有最后一帧 hasCallback = true，但仍是一个 requestId 对应多帧。\nshared session：多个 client 各有自己的 requestId 空间，但共享同一个\nCamera3Device 的 frameNumber 序列。\n\n补充：请求在出队前被 clear / cancel / flush 时，RequestThread::clear() 仍会给队列里的请求\n分配“本应使用的” frameNumber = mFrameNumber++，并以 ERROR_CAMERA_REQUEST 通知；\nrequestId 也不会回收复用。所以两者不对应不是靠“取消时不分配 frameNumber”造成的。\n一个类比：\n\nrequestId 像快递单号：你这一次下单的编号。\nframeNumber 像流水线工位号：每一帧实际进入 ISP 的顺序。\n一个订单可能有多件商品（burst），也可能循环下单（repeating），所以单号和工位号\n不是一一对应。\n\n它不做什么\n不分配 frameNumber\n不从 BufferQueue dequeue buffer\n不写 request FMQ（那是后面 AidlHalInterface::processBatchCaptureRequests() 做的）\n不决定 HFR batch size\n\n它只负责：校验、Surface→stream 映射、补 metadata、交给 Camera3Device。\n\n非核心（先知道有这回事）\n权限校验、dynamic range profile 组合、sensor pixel mode 一致性都在这里做。\ncomposite stream（Depth/HEIC/JPEG_R）会在这里展开成多个内部 stream。\n结果方向的 FMQ（mResultMetadataQueue）是 client 自己的，和请求 FMQ 不是同一条。"
+  },
+  "04": {
+    "sections": [
+      {
+        "id": "s1",
+        "titleHtml": "一句话",
+        "titlePlain": "一句话",
+        "isNoncore": false,
+        "html": "<p><a class=\"term term-mono\" href=\"../terms/capture-request.html\" data-term=\"capture-request\">CaptureRequest</a> 是 <a class=\"term term-mono\" href=\"../terms/camera3-device.html\" data-term=\"camera3-device\">Camera3Device</a> 内部的“请求对象”：</p>\n<blockquote class=\"key-quote\">\n<p>它把 metadata、输出流、输入流、resultExtras 打包在一起；\n队列里放的是它的 <code>sp&lt;CaptureRequest&gt;</code>，repeating 会重复使用同一个对象。</p>\n</blockquote>\n"
+      },
+      {
+        "id": "s2",
+        "titleHtml": "CaptureRequest 里有什么",
+        "titlePlain": "CaptureRequest 里有什么",
+        "isNoncore": false,
+        "html": "<div class=\"table-wrap\"><table class=\"compare-table\">\n<thead>\n<tr>\n<th>字段</th>\n<th>作用</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/capture-request.html\" data-term=\"capture-request\">mSettingsList</a></td>\n<td>逻辑相机 + 物理相机的 metadata</td>\n</tr>\n<tr>\n<td><code>mOutputStreams</code></td>\n<td>这次要用的输出流对象</td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/surface-map.html\" data-term=\"surface-map\">mOutputSurfaces</a></td>\n<td><code>streamId → [surfaceId...]</code></td>\n</tr>\n<tr>\n<td><code>mInputStream</code> / <code>mInputBuffer</code></td>\n<td>reprocess 的输入流和输入 buffer</td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/result-extras.html\" data-term=\"result-extras\">mResultExtras</a></td>\n<td><a class=\"term term-mono\" href=\"../terms/request-id.html\" data-term=\"request-id\">requestId</a> / <a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a> / <a class=\"term term-mono\" href=\"../terms/burst-id.html\" data-term=\"burst-id\">burstId</a></td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/hfr.html\" data-term=\"hfr\">mBatchSize</a></td>\n<td>HFR 批大小，普通请求是 1</td>\n</tr>\n<tr>\n<td><code>mRepeating</code></td>\n<td>这个请求是不是 repeating</td>\n</tr>\n<tr>\n<td><code>mRequestTimeNs</code></td>\n<td>请求创建/入队时间，repeating 每轮更新</td>\n</tr>\n</tbody>\n</table></div>\n"
+      },
+      {
+        "id": "s3",
+        "titleHtml": "两个队列",
+        "titlePlain": "两个队列",
+        "isNoncore": false,
+        "html": "<div class=\"code-block\"><div class=\"code-bar\"><span class=\"code-lang\">C++</span><button type=\"button\" class=\"code-copy\" aria-label=\"复制代码\">复制</button></div><pre><code>RequestList mRequestQueue;       // 一次性请求队列\nRequestList mRepeatingRequests;  // repeating 模板</code></pre></div>\n<ul>\n<li><code>queueRequestList()</code>：把请求追加到 <code>mRequestQueue</code>。</li>\n<li><code>setRepeatingRequests()</code>：替换 <a class=\"term term-mono\" href=\"../terms/repeating-request.html\" data-term=\"repeating-request\">mRepeatingRequests</a>。</li>\n<li><a class=\"term term-mono\" href=\"../terms/request-thread.html\" data-term=\"request-thread\">waitForNextRequestLocked()</a>：\n<ul>\n<li>如果 <code>mRequestQueue</code> 空，就把 repeating 展开；</li>\n<li>第一项作为本次请求，其余插入 <code>mRequestQueue</code>；</li>\n<li>每取出一项，分配 <code>frameNumber = mFrameNumber++</code>。</li>\n</ul>\n</li>\n</ul>\n"
+      },
+      {
+        "id": "s4",
+        "titleHtml": "关键：repeating 复用同一个对象",
+        "titlePlain": "关键：repeating 复用同一个对象",
+        "isNoncore": false,
+        "html": "<p><a class=\"term term-mono\" href=\"../terms/repeating-request.html\" data-term=\"repeating-request\">mRepeatingRequests</a> 里存的是 <code>sp&lt;CaptureRequest&gt;</code>。循环时不会每轮新建对象，\n而是重复使用同一个 <a class=\"term term-mono\" href=\"../terms/capture-request.html\" data-term=\"capture-request\">CaptureRequest</a>：</p>\n<ul>\n<li><a class=\"term term-mono\" href=\"../terms/request-id.html\" data-term=\"request-id\">requestId</a> 不变；</li>\n<li><code>mRequestTimeNs</code> 每轮更新；</li>\n<li><code>mResultExtras.frameNumber</code> 每轮被新值覆盖；</li>\n<li>但在途请求的 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a> 保存的是 <a class=\"term term-mono\" href=\"../terms/result-extras.html\" data-term=\"result-extras\">resultExtras</a> 的<strong>副本</strong>，\n所以旧帧的 frameNumber 不会被改掉。</li>\n</ul>\n"
+      },
+      {
+        "id": "s5",
+        "titleHtml": "InFlightRequest 为什么保存副本",
+        "titlePlain": "InFlightRequest 为什么保存副本",
+        "isNoncore": false,
+        "html": "<p><code>registerInFlight()</code> 长这样：</p>\n<div class=\"code-block\"><div class=\"code-bar\"><span class=\"code-lang\">C++</span><button type=\"button\" class=\"code-copy\" aria-label=\"复制代码\">复制</button></div><pre><code>registerInFlight(frameNumber,\n                 totalNumBuffers,\n                 captureRequest-&gt;mResultExtras,  // 传值\n                 ...);</code></pre></div>\n<p><a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a> 的构造函数参数是 <code>CaptureResultExtras extras</code>（按值传递），\n成员初始化是 <a class=\"term term-mono\" href=\"../terms/result-extras.html\" data-term=\"result-extras\">resultExtras(extras)</a>，所以存的是<strong>提交那一刻的快照</strong>。</p>\n<p>时间线：</p>\n<div class=\"diagram-block\"><pre>第 1 轮：\n  CaptureRequest.mResultExtras.frameNumber = 100\n  registerInFlight(...)\n    → InFlightRequest#100.resultExtras.frameNumber = 100  （副本）\n\n第 2 轮：\n  CaptureRequest.mResultExtras.frameNumber = 101   // 同一个对象被改写\n  InFlightRequest#100.resultExtras.frameNumber 仍然是 100</pre></div>\n<p>如果存的是指针/引用，会出什么问题？</p>\n<ul>\n<li>下一轮 repeating 改写 <code>CaptureRequest::mResultExtras.frameNumber</code>，\n旧帧的账本也会跟着变；</li>\n<li><a class=\"term term-mono\" href=\"../terms/process-capture-result.html\" data-term=\"process-capture-result\">processCaptureResult</a> 按 frameNumber 找到 <code>InFlightRequest</code> 后，\n里面的 <code>resultExtras</code> 可能已经是新帧的；</li>\n<li>App 回调里的 <a class=\"term term-mono\" href=\"../terms/request-id.html\" data-term=\"request-id\">requestId</a> / <a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a> / <a class=\"term term-mono\" href=\"../terms/burst-id.html\" data-term=\"burst-id\">burstId</a> 就会错；</li>\n<li>旧帧可能被误判为“已完成”或“找不到”。</li>\n</ul>\n<p>所以：</p>\n<blockquote>\n<p><a class=\"term term-mono\" href=\"../terms/capture-request.html\" data-term=\"capture-request\">CaptureRequest</a> 是<strong>模板</strong>，可以重复使用；\n<code>InFlightRequest</code> 是<strong>每帧的存档</strong>，必须是独立副本。</p>\n</blockquote>\n<p>注意：这里的“副本”主要说 <code>resultExtras</code>。<code>InFlightRequest</code> 还会按帧保存\n<code>pendingMetadata</code>、<a class=\"term term-mono\" href=\"../terms/pending-output-buffers.html\" data-term=\"pending-output-buffers\">pendingOutputBuffers</a> 等；它不是把整个 <code>CaptureRequest</code> 深拷贝一份。</p>\n"
+      },
+      {
+        "id": "s6",
+        "titleHtml": "CaptureResultExtras 里到底有什么",
+        "titlePlain": "CaptureResultExtras 里到底有什么",
+        "isNoncore": false,
+        "html": "<p><a class=\"term term-mono\" href=\"../terms/result-extras.html\" data-term=\"result-extras\">CaptureResultExtras</a> 是框架内部的“对账信封”，注释明确说它<strong>不发给 HAL</strong>。\n里面主要有：</p>\n<div class=\"table-wrap\"><table class=\"compare-table\">\n<thead>\n<tr>\n<th>字段</th>\n<th>用途</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/request-id.html\" data-term=\"request-id\">requestId</a></td>\n<td>App 可见的请求编号，结果回 App 时要用</td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/burst-id.html\" data-term=\"burst-id\">burstId</a></td>\n<td>burst 内第几帧</td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a></td>\n<td>帧级主键，和 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a> 的 key 对齐</td>\n</tr>\n<tr>\n<td><code>afTriggerId</code> / <code>precaptureTriggerId</code></td>\n<td>触发器的编号，结果里要带回</td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/partial-result.html\" data-term=\"partial-result\">partialResultCount</a></td>\n<td>当前是第几次 partial result</td>\n</tr>\n<tr>\n<td><code>errorStreamId</code></td>\n<td>buffer 错误时，哪条流出错</td>\n</tr>\n<tr>\n<td><code>errorPhysicalCameraId</code></td>\n<td>哪个物理相机出错</td>\n</tr>\n<tr>\n<td><code>lastCompletedRegular/Reprocess/ZslFrameNumber</code></td>\n<td>给 App 的“已完成帧号”提示</td>\n</tr>\n<tr>\n<td><code>hasReadoutTimestamp</code> / <code>readoutTimestamp</code></td>\n<td>readout 时间戳</td>\n</tr>\n<tr>\n<td><code>multiResConcurrentReadersStart</code></td>\n<td>多分辨率并发读信息</td>\n</tr>\n</tbody>\n</table></div>\n<p>所以它不是只有 <code>frameNumber</code>，而是“这一帧是谁、属于哪个 burst、出错时是哪条流、\npartial 到第几次、readout 时间是多少”的一整套索引。</p>\n"
+      },
+      {
+        "id": "s7",
+        "titleHtml": "为什么复制 resultExtras 就够",
+        "titlePlain": "为什么复制 resultExtras 就够",
+        "isNoncore": false,
+        "html": "<p>因为 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a> 不是只存 <a class=\"term term-mono\" href=\"../terms/result-extras.html\" data-term=\"result-extras\">resultExtras</a>，它还把每帧需要的状态单独存了：</p>\n<ul>\n<li><code>numBuffersLeft</code>：还差几个 buffer</li>\n<li><code>haveResultMetadata</code> / <a class=\"term term-mono\" href=\"../terms/shutter-notify.html\" data-term=\"shutter-notify\">shutterTimestamp</a>：metadata 和 shutter 到没到</li>\n<li><code>pendingMetadata</code> / <a class=\"term term-mono\" href=\"../terms/partial-result.html\" data-term=\"partial-result\">collectedPartialResult</a>：先到的 metadata</li>\n<li><a class=\"term term-mono\" href=\"../terms/pending-output-buffers.html\" data-term=\"pending-output-buffers\">pendingOutputBuffers</a>：先到的 buffer</li>\n<li><code>hasInputBuffer</code> / <code>hasCallback</code></li>\n<li><code>stillCapture</code> / <a class=\"term term-mono\" href=\"../terms/zsl.html\" data-term=\"zsl\">zslCapture</a></li>\n<li><code>physicalCameraIds</code> / <code>outputSurfaces</code> / <code>transform</code></li>\n<li><code>minExpectedDuration</code> / <code>maxExpectedDuration</code></li>\n</ul>\n<p>而 <a class=\"term term-mono\" href=\"../terms/capture-request.html\" data-term=\"capture-request\">CaptureRequest</a> 里的大块东西不需要每帧复制：</p>\n<ul>\n<li><code>mSettingsList</code>：已经序列化给 HAL 了，结果阶段不用再存一份；</li>\n<li><code>mOutputStreams</code>：流对象是共享的，buffer 回来时按 stream 找即可；</li>\n<li><code>mInputBuffer</code>：输入 buffer 只在请求阶段用，结果阶段有 input buffer 指针/记录。</li>\n</ul>\n<p>所以复制 <code>resultExtras</code> 就够，是因为它刚好是“结果回传时用来对账的那一小包索引”；\n其余每帧状态，<code>InFlightRequest</code> 已经单独存了。</p>\n"
+      },
+      {
+        "id": "s8",
+        "titleHtml": "非核心（先知道有这回事）",
+        "titlePlain": "非核心（先知道有这回事）",
+        "isNoncore": true,
+        "html": "<ul>\n<li><code>mPrevRequest</code>、trigger map、各种 <code>m*Updated</code> 标志用于优化/去重，后面用到再看。</li>\n<li><a class=\"term term-mono\" href=\"../terms/hfr.html\" data-term=\"hfr\">mBatchSize</a> 只有在 HFR 下才会大于 1。</li>\n<li><a class=\"term term-mono\" href=\"../terms/capture-request.html\" data-term=\"capture-request\">CaptureRequest</a> 是 <code>LightRefBase</code>，用 <code>sp</code> 管理生命周期。</li>\n</ul>\n"
+      }
+    ],
+    "aiText": "一句话\nCaptureRequest 是 Camera3Device 内部的“请求对象”：\n\n它把 metadata、输出流、输入流、resultExtras 打包在一起；\n队列里放的是它的 sp<CaptureRequest>，repeating 会重复使用同一个对象。\n\nCaptureRequest 里有什么\n字段\n作用\n\nmSettingsList\n逻辑相机 + 物理相机的 metadata\n\nmOutputStreams\n这次要用的输出流对象\n\nmOutputSurfaces\nstreamId → [surfaceId...]\n\nmInputStream / mInputBuffer\nreprocess 的输入流和输入 buffer\n\nmResultExtras\nrequestId / frameNumber / burstId\n\nmBatchSize\nHFR 批大小，普通请求是 1\n\nmRepeating\n这个请求是不是 repeating\n\nmRequestTimeNs\n请求创建/入队时间，repeating 每轮更新\n\n两个队列\nC++复制RequestList mRequestQueue;       // 一次性请求队列\nRequestList mRepeatingRequests;  // repeating 模板\n\nqueueRequestList()：把请求追加到 mRequestQueue。\nsetRepeatingRequests()：替换 mRepeatingRequests。\nwaitForNextRequestLocked()：\n\n如果 mRequestQueue 空，就把 repeating 展开；\n第一项作为本次请求，其余插入 mRequestQueue；\n每取出一项，分配 frameNumber = mFrameNumber++。\n\n关键：repeating 复用同一个对象\nmRepeatingRequests 里存的是 sp<CaptureRequest>。循环时不会每轮新建对象，\n而是重复使用同一个 CaptureRequest：\n\nrequestId 不变；\nmRequestTimeNs 每轮更新；\nmResultExtras.frameNumber 每轮被新值覆盖；\n但在途请求的 InFlightRequest 保存的是 resultExtras 的副本，\n所以旧帧的 frameNumber 不会被改掉。\n\nInFlightRequest 为什么保存副本\nregisterInFlight() 长这样：\nC++复制registerInFlight(frameNumber,\n                 totalNumBuffers,\n                 captureRequest->mResultExtras,  // 传值\n                 ...);\nInFlightRequest 的构造函数参数是 CaptureResultExtras extras（按值传递），\n成员初始化是 resultExtras(extras)，所以存的是提交那一刻的快照。\n时间线：\n第 1 轮：\n  CaptureRequest.mResultExtras.frameNumber = 100\n  registerInFlight(...)\n    → InFlightRequest#100.resultExtras.frameNumber = 100  （副本）\n\n第 2 轮：\n  CaptureRequest.mResultExtras.frameNumber = 101   // 同一个对象被改写\n  InFlightRequest#100.resultExtras.frameNumber 仍然是 100\n如果存的是指针/引用，会出什么问题？\n\n下一轮 repeating 改写 CaptureRequest::mResultExtras.frameNumber，\n旧帧的账本也会跟着变；\nprocessCaptureResult 按 frameNumber 找到 InFlightRequest 后，\n里面的 resultExtras 可能已经是新帧的；\nApp 回调里的 requestId / frameNumber / burstId 就会错；\n旧帧可能被误判为“已完成”或“找不到”。\n\n所以：\n\nCaptureRequest 是模板，可以重复使用；\nInFlightRequest 是每帧的存档，必须是独立副本。\n\n注意：这里的“副本”主要说 resultExtras。InFlightRequest 还会按帧保存\npendingMetadata、pendingOutputBuffers 等；它不是把整个 CaptureRequest 深拷贝一份。\n\nCaptureResultExtras 里到底有什么\nCaptureResultExtras 是框架内部的“对账信封”，注释明确说它不发给 HAL。\n里面主要有：\n\n字段\n用途\n\nrequestId\nApp 可见的请求编号，结果回 App 时要用\n\nburstId\nburst 内第几帧\n\nframeNumber\n帧级主键，和 InFlightRequest 的 key 对齐\n\nafTriggerId / precaptureTriggerId\n触发器的编号，结果里要带回\n\npartialResultCount\n当前是第几次 partial result\n\nerrorStreamId\nbuffer 错误时，哪条流出错\n\nerrorPhysicalCameraId\n哪个物理相机出错\n\nlastCompletedRegular/Reprocess/ZslFrameNumber\n给 App 的“已完成帧号”提示\n\nhasReadoutTimestamp / readoutTimestamp\nreadout 时间戳\n\nmultiResConcurrentReadersStart\n多分辨率并发读信息\n\n所以它不是只有 frameNumber，而是“这一帧是谁、属于哪个 burst、出错时是哪条流、\npartial 到第几次、readout 时间是多少”的一整套索引。\n\n为什么复制 resultExtras 就够\n因为 InFlightRequest 不是只存 resultExtras，它还把每帧需要的状态单独存了：\n\nnumBuffersLeft：还差几个 buffer\nhaveResultMetadata / shutterTimestamp：metadata 和 shutter 到没到\npendingMetadata / collectedPartialResult：先到的 metadata\npendingOutputBuffers：先到的 buffer\nhasInputBuffer / hasCallback\nstillCapture / zslCapture\nphysicalCameraIds / outputSurfaces / transform\nminExpectedDuration / maxExpectedDuration\n\n而 CaptureRequest 里的大块东西不需要每帧复制：\n\nmSettingsList：已经序列化给 HAL 了，结果阶段不用再存一份；\nmOutputStreams：流对象是共享的，buffer 回来时按 stream 找即可；\nmInputBuffer：输入 buffer 只在请求阶段用，结果阶段有 input buffer 指针/记录。\n\n所以复制 resultExtras 就够，是因为它刚好是“结果回传时用来对账的那一小包索引”；\n其余每帧状态，InFlightRequest 已经单独存了。\n\n非核心（先知道有这回事）\nmPrevRequest、trigger map、各种 m*Updated 标志用于优化/去重，后面用到再看。\nmBatchSize 只有在 HFR 下才会大于 1。\nCaptureRequest 是 LightRefBase，用 sp 管理生命周期。"
+  },
+  "05": {
+    "sections": [
+      {
+        "id": "s1",
+        "titleHtml": "一句话",
+        "titlePlain": "一句话",
+        "isNoncore": false,
+        "html": "<p><a class=\"term term-mono\" href=\"../terms/request-thread.html\" data-term=\"request-thread\">RequestThread</a> 是“把请求准备好、交给 HAL”的线程。</p>\n<blockquote class=\"key-quote\">\n<p>它从队列取请求、分配 frameNumber、准备 metadata 和 buffer、登记 in-flight，\n然后调 HAL 的 <code>processCaptureRequest</code>。</p>\n</blockquote>\n"
+      },
+      {
+        "id": "s2",
+        "titleHtml": "threadLoop 的顺序",
+        "titlePlain": "threadLoop 的顺序",
+        "isNoncore": false,
+        "html": "<div class=\"code-block\"><div class=\"code-bar\"><span class=\"code-lang\">C++</span><button type=\"button\" class=\"code-copy\" aria-label=\"复制代码\">复制</button></div><pre><code>waitIfPaused();\nwaitForNextRequestBatch();      // 取请求，分配 frameNumber\nprepareHalRequests();           // 补 metadata、准备 buffer、registerInFlight\nsendRequestsBatch();            // 调 HAL processCaptureRequest</code></pre></div>\n<p>中间还有一些 override / session 参数检查，但主线是这三步。</p>\n"
+      },
+      {
+        "id": "s3",
+        "titleHtml": "第 1 步：waitForNextRequestBatch",
+        "titlePlain": "第 1 步：waitForNextRequestBatch",
+        "isNoncore": false,
+        "html": "<ul>\n<li>从 <code>mRequestQueue</code> 取；空了就从 <a class=\"term term-mono\" href=\"../terms/repeating-request.html\" data-term=\"repeating-request\">mRepeatingRequests</a> 展开。</li>\n<li>给每个请求分配 <code>frameNumber = mFrameNumber++</code>。</li>\n<li>如果是 reprocess，顺手取 input buffer。</li>\n<li>HFR 时一次凑 <a class=\"term term-mono\" href=\"../terms/hfr.html\" data-term=\"hfr\">mBatchSize</a> 个请求。</li>\n</ul>\n"
+      },
+      {
+        "id": "s4",
+        "titleHtml": "第 2 步：prepareHalRequests",
+        "titlePlain": "第 2 步：prepareHalRequests",
+        "isNoncore": false,
+        "html": "<p>这是 metadata 和 buffer “合流”的地方：</p>\n<ol>\n<li><strong>trigger</strong>：把排队中的 AF / precapture trigger 临时写进 metadata。</li>\n<li><strong>override</strong>：camera mute、rotate&amp;crop、autoframing、settings override。</li>\n<li><strong>mapper</strong>：畸变、zoom、crop/metering region 修正。</li>\n<li><strong>过滤</strong>：VNDK key、framework-only key、extension key。</li>\n<li><strong>排序并锁定 metadata</strong>：<code>sort()</code>，然后 <code>getAndLock()</code>。</li>\n<li><strong>settings 复用</strong>：如果和上一个请求完全相同，<code>halRequest-&gt;settings = nullptr</code>，\n表示让 HAL 复用上一次 settings。</li>\n<li><strong>物理相机 settings</strong>：填 <code>physcam_id[]</code> 和 <code>physcam_settings[]</code>。</li>\n<li><strong>input buffer</strong>：reprocess 时填 <code>halRequest-&gt;input_buffer</code>。</li>\n<li><strong>output buffer</strong>：\n<ul>\n<li>普通流：<code>outputStream-&gt;getBuffer()</code>，真正 dequeue 一个 buffer。</li>\n<li><a class=\"term\" href=\"../terms/hal-managed.html\" data-term=\"hal-managed\">HAL-managed 流</a>：只填空位，<code>buffer = nullptr</code>、<code>bufferId = 0</code>，\n等 HAL 之后 <a class=\"term term-mono\" href=\"../terms/request-stream-buffers.html\" data-term=\"request-stream-buffers\">requestStreamBuffers</a>。</li>\n</ul>\n</li>\n<li><strong>registerInFlight</strong>：把 frameNumber、resultExtras、buffer 数量等登记到\n<a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">mInFlightMap</a>。</li>\n</ol>\n"
+      },
+      {
+        "id": "s5",
+        "titleHtml": "第 3 步：sendRequestsBatch",
+        "titlePlain": "第 3 步：sendRequestsBatch",
+        "isNoncore": false,
+        "html": "<p>把 <code>mNextRequests</code> 里的 <code>halRequest</code> 组成数组，调：</p>\n<ul>\n<li><a class=\"term\" href=\"../terms/aidl.html\" data-term=\"aidl\">AIDL</a>：<code>ICameraDeviceSession.processCaptureRequest(captureRequests, ...)</code></li>\n</ul>\n<p>HAL 返回实际处理了多少个；框架标记 <code>submitted</code>，然后清理 trigger。</p>\n"
+      },
+      {
+        "id": "s6",
+        "titleHtml": "非核心（先知道有这回事）",
+        "titlePlain": "非核心（先知道有这回事）",
+        "isNoncore": true,
+        "html": "<ul>\n<li>trigger 注入、override、mapper 都是为了兼容/修正 HAL 与 App 的差异。</li>\n<li><a class=\"term term-mono\" href=\"../terms/settings-reuse.html\" data-term=\"settings-reuse\">settings = nullptr</a> 是 HAL3 的“复用上一次 settings”语义。</li>\n<li>如果取 buffer 超时，这一批请求会以错误清理。</li>\n<li>这里不处理结果；结果在 HAL 回调线程里处理。</li>\n</ul>\n"
+      }
+    ],
+    "aiText": "一句话\nRequestThread 是“把请求准备好、交给 HAL”的线程。\n\n它从队列取请求、分配 frameNumber、准备 metadata 和 buffer、登记 in-flight，\n然后调 HAL 的 processCaptureRequest。\n\nthreadLoop 的顺序\nC++复制waitIfPaused();\nwaitForNextRequestBatch();      // 取请求，分配 frameNumber\nprepareHalRequests();           // 补 metadata、准备 buffer、registerInFlight\nsendRequestsBatch();            // 调 HAL processCaptureRequest\n中间还有一些 override / session 参数检查，但主线是这三步。\n\n第 1 步：waitForNextRequestBatch\n从 mRequestQueue 取；空了就从 mRepeatingRequests 展开。\n给每个请求分配 frameNumber = mFrameNumber++。\n如果是 reprocess，顺手取 input buffer。\nHFR 时一次凑 mBatchSize 个请求。\n\n第 2 步：prepareHalRequests\n这是 metadata 和 buffer “合流”的地方：\n\ntrigger：把排队中的 AF / precapture trigger 临时写进 metadata。\noverride：camera mute、rotate&crop、autoframing、settings override。\nmapper：畸变、zoom、crop/metering region 修正。\n过滤：VNDK key、framework-only key、extension key。\n排序并锁定 metadata：sort()，然后 getAndLock()。\nsettings 复用：如果和上一个请求完全相同，halRequest->settings = nullptr，\n表示让 HAL 复用上一次 settings。\n物理相机 settings：填 physcam_id[] 和 physcam_settings[]。\ninput buffer：reprocess 时填 halRequest->input_buffer。\noutput buffer：\n\n普通流：outputStream->getBuffer()，真正 dequeue 一个 buffer。\nHAL-managed 流：只填空位，buffer = nullptr、bufferId = 0，\n等 HAL 之后 requestStreamBuffers。\n\nregisterInFlight：把 frameNumber、resultExtras、buffer 数量等登记到\nmInFlightMap。\n\n第 3 步：sendRequestsBatch\n把 mNextRequests 里的 halRequest 组成数组，调：\n\nAIDL：ICameraDeviceSession.processCaptureRequest(captureRequests, ...)\n\nHAL 返回实际处理了多少个；框架标记 submitted，然后清理 trigger。\n\n非核心（先知道有这回事）\ntrigger 注入、override、mapper 都是为了兼容/修正 HAL 与 App 的差异。\nsettings = nullptr 是 HAL3 的“复用上一次 settings”语义。\n如果取 buffer 超时，这一批请求会以错误清理。\n这里不处理结果；结果在 HAL 回调线程里处理。"
+  },
+  "06": {
+    "sections": [
+      {
+        "id": "s1",
+        "titleHtml": "一句话",
+        "titlePlain": "一句话",
+        "isNoncore": false,
+        "html": "<p>每一帧交给 HAL 后，框架都在 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">mInFlightMap</a> 里为它开一个账本：</p>\n<blockquote class=\"key-quote\">\n<p>key 是 <a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a>，value 是 <code>InFlightRequest</code>。\n账本记录“这一帧还缺什么”，三样东西齐了才销账。</p>\n</blockquote>\n"
+      },
+      {
+        "id": "s2",
+        "titleHtml": "账本里记什么",
+        "titlePlain": "账本里记什么",
+        "isNoncore": false,
+        "html": "<p><a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a> 就是“已提交 HAL、还没完全回来”的请求记录。</p>\n<div class=\"table-wrap\"><table class=\"compare-table\">\n<thead>\n<tr>\n<th>字段</th>\n<th>作用</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/result-extras.html\" data-term=\"result-extras\">resultExtras</a></td>\n<td>这一帧的对账信封副本：<a class=\"term term-mono\" href=\"../terms/request-id.html\" data-term=\"request-id\">requestId</a> / <a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a> / <a class=\"term term-mono\" href=\"../terms/burst-id.html\" data-term=\"burst-id\">burstId</a> 等</td>\n</tr>\n<tr>\n<td><code>numBuffersLeft</code></td>\n<td>还差几个 buffer 没回来（input + output）</td>\n</tr>\n<tr>\n<td><code>haveResultMetadata</code></td>\n<td>是否已收到最终 result metadata</td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/shutter-notify.html\" data-term=\"shutter-notify\">shutterTimestamp</a></td>\n<td><code>notify(SHUTTER)</code> 给的时间戳；0 表示还没收到</td>\n</tr>\n<tr>\n<td><code>pendingMetadata</code></td>\n<td>最终 metadata 先到了、但 shutter 还没到，先存这里</td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/pending-output-buffers.html\" data-term=\"pending-output-buffers\">pendingOutputBuffers</a></td>\n<td>output buffer 先到了、但 shutter 还没到，先存这里</td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/partial-result.html\" data-term=\"partial-result\">collectedPartialResult</a></td>\n<td>partial metadata 的汇总（非核心）</td>\n</tr>\n<tr>\n<td><code>requestStatus</code></td>\n<td>请求状态：OK 或错误码</td>\n</tr>\n<tr>\n<td><code>skipResultMetadata</code></td>\n<td>失败请求可跳过等待 metadata</td>\n</tr>\n<tr>\n<td><code>hasCallback</code></td>\n<td>这一帧是否要回调 App（HFR 非最后一帧为 false）</td>\n</tr>\n<tr>\n<td><code>stillCapture</code> / <a class=\"term term-mono\" href=\"../terms/zsl.html\" data-term=\"zsl\">zslCapture</a></td>\n<td>帧类型标记，用于结果顺序检查</td>\n</tr>\n<tr>\n<td><code>errorBufStrategy</code></td>\n<td>buffer 出错时的处理策略（非核心）</td>\n</tr>\n</tbody>\n</table></div>\n<p><code>registerInFlight()</code> 在 <a class=\"term term-mono\" href=\"../terms/prepare-hal-requests.html\" data-term=\"prepare-hal-requests\">prepareHalRequests()</a> 末尾被调用：\n它拿着 <code>frameNumber</code>、<code>totalNumBuffers</code>、<code>resultExtras</code> 等，在 map 里建账。</p>\n"
+      },
+      {
+        "id": "s3",
+        "titleHtml": "HAL 会分三样回来，顺序不保证",
+        "titlePlain": "HAL 会分三样回来，顺序不保证",
+        "isNoncore": false,
+        "html": "<p>HAL 通过两个回调把东西还回来：</p>\n<ol>\n<li><strong>metadata</strong>（<a class=\"term term-mono\" href=\"../terms/process-capture-result.html\" data-term=\"process-capture-result\">processCaptureResult</a>）：最终 metadata 到了，\n置 <code>haveResultMetadata = true</code>；shutter 没到就放进 <code>pendingMetadata</code>。</li>\n<li><strong>buffer</strong>（<code>processCaptureResult</code>）：<code>numBuffersLeft--</code>；\nshutter 没到就放进 <a class=\"term term-mono\" href=\"../terms/pending-output-buffers.html\" data-term=\"pending-output-buffers\">pendingOutputBuffers</a>。</li>\n<li><strong>shutter</strong>（<a class=\"term term-mono\" href=\"../terms/shutter-notify.html\" data-term=\"shutter-notify\">notify(SHUTTER)</a>）：记录 <code>shutterTimestamp</code>，\n通知 App <code>onCaptureStarted</code>，再把之前缓存的 metadata 和 buffer 放行。</li>\n</ol>\n<p>关键：这三样到达顺序可以任意。框架用 <code>pending*</code> 队列等待，\n不会因为 buffer 先到就丢掉或提前还给 Surface。</p>\n"
+      },
+      {
+        "id": "s4",
+        "titleHtml": "什么时候销账",
+        "titlePlain": "什么时候销账",
+        "isNoncore": false,
+        "html": "<p>完成条件在 <code>Camera3OutputUtils.cpp:removeInFlightRequestIfReadyLocked</code>：</p>\n<div class=\"code-block\"><div class=\"code-bar\"><span class=\"code-lang\">C++</span><button type=\"button\" class=\"code-copy\" aria-label=\"复制代码\">复制</button></div><pre><code>numBuffersLeft == 0 &amp;&amp;\n(skipResultMetadata ||\n (haveResultMetadata &amp;&amp; shutterTimestamp != 0))</code></pre></div>\n<p>翻译成人话：</p>\n<ul>\n<li>所有 input/output buffer 都回来了；</li>\n<li>最终 metadata 到了；</li>\n<li>shutter 通知也到了；</li>\n<li>失败请求例外：<code>skipResultMetadata</code> 为真时，不等 metadata，buffer 回来即可移除。</li>\n</ul>\n<p>满足条件后，这一项从 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">mInFlightMap</a> 移除，表示这一帧彻底结束。\n三者缺一不可（失败请求除外）。</p>\n"
+      },
+      {
+        "id": "s5",
+        "titleHtml": "为什么需要这本账",
+        "titlePlain": "为什么需要这本账",
+        "isNoncore": false,
+        "html": "<ul>\n<li><strong>回调无序</strong>：metadata、buffer、shutter 可能乱序到达，需要一个地方暂存先到的部分。</li>\n<li><strong>repeating 复用请求对象</strong>：同一个 <a class=\"term term-mono\" href=\"../terms/capture-request.html\" data-term=\"capture-request\">CaptureRequest</a> 不断循环，不能把每帧状态挂回请求模板上。</li>\n<li><strong>结果要对齐</strong>：metadata 回 App、buffer 回 Surface 前，都要知道这一帧的三样东西是否齐了。</li>\n<li><strong>对账主键</strong>：HAL 只回传 <a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a>，框架靠它在 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">mInFlightMap</a> 找到对应账本。</li>\n</ul>\n"
+      },
+      {
+        "id": "s6",
+        "titleHtml": "呼应上一问：保存的是 resultExtras 副本",
+        "titlePlain": "呼应上一问：保存的是 resultExtras 副本",
+        "isNoncore": false,
+        "html": "<p><code>registerInFlight()</code> 传入的是 <code>captureRequest-&gt;mResultExtras</code>（按值传递），\n<a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a> 的 <a class=\"term term-mono\" href=\"../terms/result-extras.html\" data-term=\"result-extras\">resultExtras</a> 存的是<strong>提交那一刻的副本</strong>。</p>\n<ul>\n<li>它<strong>不是</strong>把整个 <a class=\"term term-mono\" href=\"../terms/capture-request.html\" data-term=\"capture-request\">CaptureRequest</a> 深拷贝一份；</li>\n<li>repeating 下一轮会改写模板里的 <code>mResultExtras.frameNumber</code>，\n但旧帧账本里的副本仍是旧值；</li>\n<li>其余每帧状态（<code>pendingMetadata</code>、<a class=\"term term-mono\" href=\"../terms/pending-output-buffers.html\" data-term=\"pending-output-buffers\">pendingOutputBuffers</a>、<code>numBuffersLeft</code> 等）\n本来就在 <code>InFlightRequest</code> 里单独存了。</li>\n</ul>\n<p>所以：<code>CaptureRequest</code> 是模板，<code>InFlightRequest</code> 是每帧存档。</p>\n"
+      },
+      {
+        "id": "s7",
+        "titleHtml": "非核心（先知道有这回事）",
+        "titlePlain": "非核心（先知道有这回事）",
+        "isNoncore": true,
+        "html": "<ul>\n<li><strong>partial result</strong>：HAL 可分多次返回 metadata，片段先汇总到\n<a class=\"term term-mono\" href=\"../terms/partial-result.html\" data-term=\"partial-result\">collectedPartialResult</a>；最终一次或按配置发给 App。</li>\n<li><strong>结果顺序检查</strong>：普通 / reprocess / ZSL 各有“下一帧号”计数器，\nHAL 返回的帧号倒退会报错。</li>\n<li><strong><code>errorBufStrategy</code></strong>：<code>ERROR_BUF_CACHE</code> / <code>ERROR_BUF_RETURN</code> /\n<code>ERROR_BUF_RETURN_NOTIFY</code>，决定出错 buffer 是缓存、直接还、还是还并通知 App。</li>\n</ul>\n"
+      }
+    ],
+    "aiText": "一句话\n每一帧交给 HAL 后，框架都在 mInFlightMap 里为它开一个账本：\n\nkey 是 frameNumber，value 是 InFlightRequest。\n账本记录“这一帧还缺什么”，三样东西齐了才销账。\n\n账本里记什么\nInFlightRequest 就是“已提交 HAL、还没完全回来”的请求记录。\n\n字段\n作用\n\nresultExtras\n这一帧的对账信封副本：requestId / frameNumber / burstId 等\n\nnumBuffersLeft\n还差几个 buffer 没回来（input + output）\n\nhaveResultMetadata\n是否已收到最终 result metadata\n\nshutterTimestamp\nnotify(SHUTTER) 给的时间戳；0 表示还没收到\n\npendingMetadata\n最终 metadata 先到了、但 shutter 还没到，先存这里\n\npendingOutputBuffers\noutput buffer 先到了、但 shutter 还没到，先存这里\n\ncollectedPartialResult\npartial metadata 的汇总（非核心）\n\nrequestStatus\n请求状态：OK 或错误码\n\nskipResultMetadata\n失败请求可跳过等待 metadata\n\nhasCallback\n这一帧是否要回调 App（HFR 非最后一帧为 false）\n\nstillCapture / zslCapture\n帧类型标记，用于结果顺序检查\n\nerrorBufStrategy\nbuffer 出错时的处理策略（非核心）\n\nregisterInFlight() 在 prepareHalRequests() 末尾被调用：\n它拿着 frameNumber、totalNumBuffers、resultExtras 等，在 map 里建账。\n\nHAL 会分三样回来，顺序不保证\nHAL 通过两个回调把东西还回来：\n\nmetadata（processCaptureResult）：最终 metadata 到了，\n置 haveResultMetadata = true；shutter 没到就放进 pendingMetadata。\nbuffer（processCaptureResult）：numBuffersLeft--；\nshutter 没到就放进 pendingOutputBuffers。\nshutter（notify(SHUTTER)）：记录 shutterTimestamp，\n通知 App onCaptureStarted，再把之前缓存的 metadata 和 buffer 放行。\n\n关键：这三样到达顺序可以任意。框架用 pending* 队列等待，\n不会因为 buffer 先到就丢掉或提前还给 Surface。\n\n什么时候销账\n完成条件在 Camera3OutputUtils.cpp:removeInFlightRequestIfReadyLocked：\nC++复制numBuffersLeft == 0 &&\n(skipResultMetadata ||\n (haveResultMetadata && shutterTimestamp != 0))\n翻译成人话：\n\n所有 input/output buffer 都回来了；\n最终 metadata 到了；\nshutter 通知也到了；\n失败请求例外：skipResultMetadata 为真时，不等 metadata，buffer 回来即可移除。\n\n满足条件后，这一项从 mInFlightMap 移除，表示这一帧彻底结束。\n三者缺一不可（失败请求除外）。\n\n为什么需要这本账\n回调无序：metadata、buffer、shutter 可能乱序到达，需要一个地方暂存先到的部分。\nrepeating 复用请求对象：同一个 CaptureRequest 不断循环，不能把每帧状态挂回请求模板上。\n结果要对齐：metadata 回 App、buffer 回 Surface 前，都要知道这一帧的三样东西是否齐了。\n对账主键：HAL 只回传 frameNumber，框架靠它在 mInFlightMap 找到对应账本。\n\n呼应上一问：保存的是 resultExtras 副本\nregisterInFlight() 传入的是 captureRequest->mResultExtras（按值传递），\nInFlightRequest 的 resultExtras 存的是提交那一刻的副本。\n\n它不是把整个 CaptureRequest 深拷贝一份；\nrepeating 下一轮会改写模板里的 mResultExtras.frameNumber，\n但旧帧账本里的副本仍是旧值；\n其余每帧状态（pendingMetadata、pendingOutputBuffers、numBuffersLeft 等）\n本来就在 InFlightRequest 里单独存了。\n\n所以：CaptureRequest 是模板，InFlightRequest 是每帧存档。\n\n非核心（先知道有这回事）\npartial result：HAL 可分多次返回 metadata，片段先汇总到\ncollectedPartialResult；最终一次或按配置发给 App。\n结果顺序检查：普通 / reprocess / ZSL 各有“下一帧号”计数器，\nHAL 返回的帧号倒退会报错。\nerrorBufStrategy：ERROR_BUF_CACHE / ERROR_BUF_RETURN /\nERROR_BUF_RETURN_NOTIFY，决定出错 buffer 是缓存、直接还、还是还并通知 App。"
+  },
+  "07": {
+    "sections": [
+      {
+        "id": "s1",
+        "titleHtml": "一句话",
+        "titlePlain": "一句话",
+        "isNoncore": false,
+        "html": "<p>HAL 的 <a class=\"term term-mono\" href=\"../terms/process-capture-result.html\" data-term=\"process-capture-result\">processCaptureResult</a> 先按 <a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a> 找到账本，\n等 metadata、buffer、shutter 对齐：</p>\n<blockquote class=\"key-quote\">\n<p>metadata 经结果队列回 App，buffer 另走 Surface；\n两条通道独立，先后不固定。</p>\n</blockquote>\n"
+      },
+      {
+        "id": "s2",
+        "titleHtml": "AIDL 回调入口链",
+        "titlePlain": "AIDL 回调入口链",
+        "isNoncore": false,
+        "html": "<p>HAL 还结果时，<a class=\"term\" href=\"../terms/aidl.html\" data-term=\"aidl\">AIDL</a> 路径的调用链是：</p>\n<div class=\"diagram-block\"><pre>AidlCamera3Device::AidlCameraDeviceCallbacks::processCaptureResult\n  → AidlCamera3Device::processCaptureResult\n  → processOneCaptureResultLocked()\n  → camera3::processCaptureResult()</pre></div>\n<p><a class=\"term term-mono\" href=\"../terms/process-capture-result.html\" data-term=\"process-capture-result\">processOneCaptureResultLocked()</a> 负责“翻译成框架统一格式”：</p>\n<ul>\n<li>读 result metadata：优先从结果 FMQ 读；FMQ 没写或读不到就用 binder 内联数据；</li>\n<li>读物理相机 metadata（多相机时）；</li>\n<li>HAL-managed buffer：用 <a class=\"term term-mono\" href=\"../terms/buffer-id.html\" data-term=\"buffer-id\">bufferId</a> 在 <a class=\"term term-mono\" href=\"../terms/buffer-records.html\" data-term=\"buffer-records\">BufferRecords</a> 里找回 handle；</li>\n<li><a class=\"term term-mono\" href=\"../terms/fence.html\" data-term=\"fence\">releaseFence</a> 转成 fd；</li>\n<li>填好 <code>camera_capture_result_t</code>，再调统一的 <code>camera3::processCaptureResult()</code>。</li>\n</ul>\n"
+      },
+      {
+        "id": "s3",
+        "titleHtml": "<code>processCaptureResult()</code> 核心逻辑",
+        "titlePlain": "processCaptureResult() 核心逻辑",
+        "isNoncore": false,
+        "html": "<p>代码在 <code>Camera3OutputUtils.cpp</code>，按 <a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a> 找 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a> 后：</p>\n<ol>\n<li><strong>处理 partial result</strong>：不是最终结果就汇总到 <a class=\"term term-mono\" href=\"../terms/partial-result.html\" data-term=\"partial-result\">collectedPartialResult</a>（非核心）。</li>\n<li><strong>记录 sensor timestamp</strong>：从 metadata 取 <code>ANDROID_SENSOR_TIMESTAMP</code>。</li>\n<li><strong>扣减 buffer 计数</strong>：<code>numBuffersLeft -= 本次还回来的 buffer 数</code>；\n还多了（小于 0）会报错。</li>\n<li><strong>暂存或放行 output buffer</strong>：\n<ul>\n<li>先放进 <a class=\"term term-mono\" href=\"../terms/pending-output-buffers.html\" data-term=\"pending-output-buffers\">pendingOutputBuffers</a>；</li>\n<li>如果 <code>shutterTimestamp != 0</code>，立刻返回这些 buffer；</li>\n<li>否则等 <a class=\"term term-mono\" href=\"../terms/shutter-notify.html\" data-term=\"shutter-notify\">notifyShutter()</a> 再放行。</li>\n</ul>\n</li>\n<li><strong>处理最终 metadata</strong>：\n<ul>\n<li>置 <code>haveResultMetadata = true</code>；</li>\n<li>shutter 还没到：存进 <code>pendingMetadata</code>；</li>\n<li>shutter 已到且 <code>hasCallback</code>：调 <code>sendCaptureResult()</code>。</li>\n</ul>\n</li>\n<li><strong>尝试销账</strong>：调 <code>removeInFlightRequestIfReadyLocked()</code>。</li>\n</ol>\n"
+      },
+      {
+        "id": "s4",
+        "titleHtml": "<code>notifyShutter()</code> 核心逻辑",
+        "titlePlain": "notifyShutter() 核心逻辑",
+        "isNoncore": false,
+        "html": "<p>代码也在 <code>Camera3OutputUtils.cpp</code>：</p>\n<ol>\n<li>按 <a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a> 找 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a>；</li>\n<li>做 shutter 顺序检查，记录 <a class=\"term term-mono\" href=\"../terms/shutter-notify.html\" data-term=\"shutter-notify\">shutterTimestamp</a>；</li>\n<li>如果 <code>hasCallback</code>：\n<ul>\n<li>给 App 发 <code>onCaptureStarted</code>（<code>listener-&gt;notifyShutter</code>）；</li>\n<li>若之前缓存了 <code>pendingMetadata</code>，现在触发 <code>sendCaptureResult()</code>；</li>\n</ul>\n</li>\n<li>归还 <a class=\"term term-mono\" href=\"../terms/pending-output-buffers.html\" data-term=\"pending-output-buffers\">pendingOutputBuffers</a> 里的 buffer；</li>\n<li>尝试销账：<code>removeInFlightRequestIfReadyLocked()</code>。</li>\n</ol>\n"
+      },
+      {
+        "id": "s5",
+        "titleHtml": "特别澄清：metadata 从哪里来",
+        "titlePlain": "特别澄清：metadata 从哪里来",
+        "isNoncore": false,
+        "html": "<blockquote>\n<p><strong>result metadata 的来源始终是 <a class=\"term term-mono\" href=\"../terms/process-capture-result.html\" data-term=\"process-capture-result\">processCaptureResult()</a>。</strong></p>\n</blockquote>\n<p><a class=\"term term-mono\" href=\"../terms/shutter-notify.html\" data-term=\"shutter-notify\">notify(SHUTTER)</a> 带的是曝光开始的时间戳。它可能会触发\n<code>sendCaptureResult()</code> 去发送<strong>已经由 <code>processCaptureResult()</code> 缓存的</strong>\n<code>pendingMetadata</code>，并放行 <a class=\"term term-mono\" href=\"../terms/pending-output-buffers.html\" data-term=\"pending-output-buffers\">pendingOutputBuffers</a>，但它本身不是 metadata 的来源。</p>\n<p>换句话说：shutter 是“发令枪”，不是“装着 metadata 的包裹”。</p>\n"
+      },
+      {
+        "id": "s6",
+        "titleHtml": "回 App 路径：结果队列与 FMQ",
+        "titlePlain": "回 App 路径：结果队列与 FMQ",
+        "isNoncore": false,
+        "html": "<div class=\"diagram-block\"><pre>sendCaptureResult()\n  → insertResultLocked()\n  → mResultQueue\n  → FrameProcessorBase（processNewFrames / processListeners）\n  → CameraDeviceClient::onResultAvailable()\n  → 写 result FMQ 或内联\n  → ICameraDeviceCallbacks::onResultReceived()</pre></div>\n<ul>\n<li><code>insertResultLocked()</code> 会修正 <a class=\"term term-mono\" href=\"../terms/request-id.html\" data-term=\"request-id\">ANDROID_REQUEST_ID</a>、帧计数等，再入队并唤醒线程。</li>\n<li><code>FrameProcessorBase</code> 异步消费 <code>mResultQueue</code>，逐个通知 client。</li>\n<li><code>CameraDeviceClient::onResultAvailable()</code> 先尝试写结果 FMQ；\n写不下/失败就内联进 binder 参数，最后调 App 的 <code>onResultReceived()</code>。</li>\n</ul>\n"
+      },
+      {
+        "id": "s7",
+        "titleHtml": "Buffer 路径：另走 Surface",
+        "titlePlain": "Buffer 路径：另走 Surface",
+        "isNoncore": false,
+        "html": "<div class=\"diagram-block\"><pre>finishReturningOutputBuffers()\n  → Camera3Stream::returnBuffer()\n  → Surface::queueBuffer()</pre></div>\n<ul>\n<li>metadata 和 buffer 是<strong>独立通道</strong>：一个走 <code>mResultQueue</code> 回 App，\n一个走 <a class=\"term term-mono\" href=\"../terms/queue-buffer.html\" data-term=\"queue-buffer\">Surface::queueBuffer()</a> 给消费者（ImageReader / SurfaceView / encoder）。</li>\n<li>哪个先到消费者并不固定，不能假设“先收到 metadata 才拿到图像”。</li>\n<li>状态为 ERROR、timestamp 为 0 或被 drop 的 buffer 会走 <code>cancelBuffer()</code>，不当作正常帧。</li>\n</ul>\n"
+      },
+      {
+        "id": "s8",
+        "titleHtml": "非核心（先知道有这回事）",
+        "titlePlain": "非核心（先知道有这回事）",
+        "isNoncore": true,
+        "html": "<ul>\n<li><strong>partial result</strong>：<a class=\"term term-mono\" href=\"../terms/partial-result.html\" data-term=\"partial-result\">partial_result</a> 可为 1..N 的中间片段或最终值；\n框架汇总到 <code>collectedPartialResult</code>。</li>\n<li><strong>顺序检查计数器</strong>：普通 / reprocess / ZSL 各有一套“下一帧号”\n（如 <code>mNextResultFrameNumber</code>），帧号倒退会报 <code>CAMERA_HAL_CALLBACK_ERROR</code>。</li>\n<li><strong>错误路径</strong>：请求失败时可用 <code>skipResultMetadata</code> 跳过等待 metadata。</li>\n<li><strong>HFR</strong>：batch 内非最后一帧 <code>hasCallback=false</code>，metadata 仍处理但不回调 App。</li>\n</ul>\n"
+      }
+    ],
+    "aiText": "一句话\nHAL 的 processCaptureResult 先按 frameNumber 找到账本，\n等 metadata、buffer、shutter 对齐：\n\nmetadata 经结果队列回 App，buffer 另走 Surface；\n两条通道独立，先后不固定。\n\nAIDL 回调入口链\nHAL 还结果时，AIDL 路径的调用链是：\nAidlCamera3Device::AidlCameraDeviceCallbacks::processCaptureResult\n  → AidlCamera3Device::processCaptureResult\n  → processOneCaptureResultLocked()\n  → camera3::processCaptureResult()\nprocessOneCaptureResultLocked() 负责“翻译成框架统一格式”：\n\n读 result metadata：优先从结果 FMQ 读；FMQ 没写或读不到就用 binder 内联数据；\n读物理相机 metadata（多相机时）；\nHAL-managed buffer：用 bufferId 在 BufferRecords 里找回 handle；\nreleaseFence 转成 fd；\n填好 camera_capture_result_t，再调统一的 camera3::processCaptureResult()。\n\nprocessCaptureResult() 核心逻辑\n代码在 Camera3OutputUtils.cpp，按 frameNumber 找 InFlightRequest 后：\n\n处理 partial result：不是最终结果就汇总到 collectedPartialResult（非核心）。\n记录 sensor timestamp：从 metadata 取 ANDROID_SENSOR_TIMESTAMP。\n扣减 buffer 计数：numBuffersLeft -= 本次还回来的 buffer 数；\n还多了（小于 0）会报错。\n暂存或放行 output buffer：\n\n先放进 pendingOutputBuffers；\n如果 shutterTimestamp != 0，立刻返回这些 buffer；\n否则等 notifyShutter() 再放行。\n\n处理最终 metadata：\n\n置 haveResultMetadata = true；\nshutter 还没到：存进 pendingMetadata；\nshutter 已到且 hasCallback：调 sendCaptureResult()。\n\n尝试销账：调 removeInFlightRequestIfReadyLocked()。\n\nnotifyShutter() 核心逻辑\n代码也在 Camera3OutputUtils.cpp：\n\n按 frameNumber 找 InFlightRequest；\n做 shutter 顺序检查，记录 shutterTimestamp；\n如果 hasCallback：\n\n给 App 发 onCaptureStarted（listener->notifyShutter）；\n若之前缓存了 pendingMetadata，现在触发 sendCaptureResult()；\n\n归还 pendingOutputBuffers 里的 buffer；\n尝试销账：removeInFlightRequestIfReadyLocked()。\n\n特别澄清：metadata 从哪里来\nresult metadata 的来源始终是 processCaptureResult()。\n\nnotify(SHUTTER) 带的是曝光开始的时间戳。它可能会触发\nsendCaptureResult() 去发送已经由 processCaptureResult() 缓存的\npendingMetadata，并放行 pendingOutputBuffers，但它本身不是 metadata 的来源。\n换句话说：shutter 是“发令枪”，不是“装着 metadata 的包裹”。\n\n回 App 路径：结果队列与 FMQ\nsendCaptureResult()\n  → insertResultLocked()\n  → mResultQueue\n  → FrameProcessorBase（processNewFrames / processListeners）\n  → CameraDeviceClient::onResultAvailable()\n  → 写 result FMQ 或内联\n  → ICameraDeviceCallbacks::onResultReceived()\n\ninsertResultLocked() 会修正 ANDROID_REQUEST_ID、帧计数等，再入队并唤醒线程。\nFrameProcessorBase 异步消费 mResultQueue，逐个通知 client。\nCameraDeviceClient::onResultAvailable() 先尝试写结果 FMQ；\n写不下/失败就内联进 binder 参数，最后调 App 的 onResultReceived()。\n\nBuffer 路径：另走 Surface\nfinishReturningOutputBuffers()\n  → Camera3Stream::returnBuffer()\n  → Surface::queueBuffer()\n\nmetadata 和 buffer 是独立通道：一个走 mResultQueue 回 App，\n一个走 Surface::queueBuffer() 给消费者（ImageReader / SurfaceView / encoder）。\n哪个先到消费者并不固定，不能假设“先收到 metadata 才拿到图像”。\n状态为 ERROR、timestamp 为 0 或被 drop 的 buffer 会走 cancelBuffer()，不当作正常帧。\n\n非核心（先知道有这回事）\npartial result：partial_result 可为 1..N 的中间片段或最终值；\n框架汇总到 collectedPartialResult。\n顺序检查计数器：普通 / reprocess / ZSL 各有一套“下一帧号”\n（如 mNextResultFrameNumber），帧号倒退会报 CAMERA_HAL_CALLBACK_ERROR。\n错误路径：请求失败时可用 skipResultMetadata 跳过等待 metadata。\nHFR：batch 内非最后一帧 hasCallback=false，metadata 仍处理但不回调 App。"
+  },
+  "08": {
+    "sections": [
+      {
+        "id": "s1",
+        "titleHtml": "一句话",
+        "titlePlain": "一句话",
+        "isNoncore": false,
+        "html": "<p><a class=\"term\" href=\"../terms/hal-managed.html\" data-term=\"hal-managed\">HAL-managed 流</a>的 buffer 不是请求时由框架取好的，而是：</p>\n<blockquote class=\"key-quote\">\n<p>框架先给空位；HAL 需要时 <a class=\"term term-mono\" href=\"../terms/request-stream-buffers.html\" data-term=\"request-stream-buffers\">requestStreamBuffers</a>；框架给 handle + <a class=\"term term-mono\" href=\"../terms/buffer-id.html\" data-term=\"buffer-id\">bufferId</a>；\nHAL 用完在 <a class=\"term term-mono\" href=\"../terms/process-capture-result.html\" data-term=\"process-capture-result\">processCaptureResult</a> 里用 <code>bufferId</code> 归还。</p>\n</blockquote>\n"
+      },
+      {
+        "id": "s2",
+        "titleHtml": "1. 请求阶段：框架只给空位",
+        "titlePlain": "1. 请求阶段：框架只给空位",
+        "isNoncore": false,
+        "html": "<p>对标记为 HAL-managed 的 output stream，<a class=\"term term-mono\" href=\"../terms/prepare-hal-requests.html\" data-term=\"prepare-hal-requests\">prepareHalRequests()</a> 不 dequeue，而是填：</p>\n<div class=\"code-block\"><div class=\"code-bar\"><span class=\"code-lang\">C++</span><button type=\"button\" class=\"code-copy\" aria-label=\"复制代码\">复制</button></div><pre><code>buffer.stream = outputStream-&gt;asHalStream();\nbuffer.buffer = nullptr;\nbuffer.bufferId = 0;          // BUFFER_ID_NO_BUFFER\nbuffer.status = CAMERA_BUFFER_STATUS_OK;\nbuffer.acquire_fence = -1;\nbuffer.release_fence = -1;</code></pre></div>\n<p>然后：</p>\n<ul>\n<li><a class=\"term term-mono\" href=\"../terms/mark-unpreparable.html\" data-term=\"mark-unpreparable\">outputStream-&gt;markUnpreparable()</a>：在 HAL 可能来要 buffer 期间，阻止 App 再 <code>prepare</code>；</li>\n<li><code>processCaptureRequest</code> 里这条流的 output buffer 就是空位。</li>\n</ul>\n"
+      },
+      {
+        "id": "s3",
+        "titleHtml": "2. HAL 来要 buffer：<code>requestStreamBuffers</code>",
+        "titlePlain": "2. HAL 来要 buffer：requestStreamBuffers",
+        "isNoncore": false,
+        "html": "<p>HAL 调：</p>\n<div class=\"code-block\"><div class=\"code-bar\"><span class=\"code-lang\">C++</span><button type=\"button\" class=\"code-copy\" aria-label=\"复制代码\">复制</button></div><pre><code>ICameraDeviceCallback.requestStreamBuffers(BufferRequest[])</code></pre></div>\n<p>每个 <code>BufferRequest</code> 有：</p>\n<ul>\n<li><a class=\"term term-mono\" href=\"../terms/stream-id.html\" data-term=\"stream-id\">streamId</a></li>\n<li><code>numBuffersRequested</code></li>\n</ul>\n<p>框架 <a class=\"term term-mono\" href=\"../terms/request-stream-buffers.html\" data-term=\"request-stream-buffers\">requestStreamBuffers()</a> 做：</p>\n<ol>\n<li><strong>状态机检查</strong>\n<ul>\n<li>只有 session 已配置/活跃时才允许；</li>\n<li>configure 或 idle 期间返回 <code>FAILED_CONFIGURING</code>。</li>\n</ul>\n</li>\n<li><strong>数量检查</strong>\n<ul>\n<li><code>当前已发出 + 这次要的 &lt;= max_buffers</code>；</li>\n<li>超了返回 <code>MAX_BUFFER_EXCEEDED</code>。</li>\n</ul>\n</li>\n<li><strong>取 buffer</strong>\n<ul>\n<li><code>outputStream-&gt;getBuffer()</code>：dequeue 或 attach 一个 <a class=\"term\" href=\"../terms/gralloc.html\" data-term=\"gralloc\">gralloc buffer</a>。</li>\n</ul>\n</li>\n<li><strong>登记 bufferId</strong>\n<ul>\n<li><a class=\"term term-mono\" href=\"../terms/buffer-records.html\" data-term=\"buffer-records\">BufferRecords::pushInflightRequestBuffer(bufferId, handle, streamId)</a>。</li>\n</ul>\n</li>\n<li><strong>返回给 HAL</strong>\n<ul>\n<li><a class=\"term term-mono\" href=\"../terms/stream-buffer.html\" data-term=\"stream-buffer\">StreamBuffer</a> 里带 <a class=\"term term-mono\" href=\"../terms/buffer-id.html\" data-term=\"buffer-id\">bufferId</a>、handle、acquire fence。</li>\n</ul>\n</li>\n</ol>\n<p>关键：<strong>这些 buffer 不绑定某一帧</strong>。HAL 可以：</p>\n<ul>\n<li>用在某一帧的输出；</li>\n<li>先要来备用；</li>\n<li>用于内部处理。</li>\n</ul>\n"
+      },
+      {
+        "id": "s4",
+        "titleHtml": "3. HAL 还 buffer：<code>processCaptureResult</code>",
+        "titlePlain": "3. HAL 还 buffer：processCaptureResult",
+        "isNoncore": false,
+        "html": "<p>如果 buffer 用于某一帧，HAL 在 <a class=\"term term-mono\" href=\"../terms/process-capture-result.html\" data-term=\"process-capture-result\">processCaptureResult</a> 里带：</p>\n<ul>\n<li><a class=\"term term-mono\" href=\"../terms/stream-id.html\" data-term=\"stream-id\">streamId</a></li>\n<li><a class=\"term term-mono\" href=\"../terms/buffer-id.html\" data-term=\"buffer-id\">bufferId</a></li>\n<li><code>status</code></li>\n<li><a class=\"term term-mono\" href=\"../terms/fence.html\" data-term=\"fence\">releaseFence</a></li>\n</ul>\n<p>框架 <code>processOneCaptureResultLocked()</code>：</p>\n<ul>\n<li>用 <code>bufferId</code> 调 <a class=\"term term-mono\" href=\"../terms/buffer-records.html\" data-term=\"buffer-records\">BufferRecords::popInflightRequestBuffer()</a> 找回 handle；</li>\n<li>把 release fence 转成 fd；</li>\n<li>填成 <code>camera_stream_buffer_t</code>。</li>\n</ul>\n<p>然后 <code>processCaptureResult()</code>：</p>\n<ul>\n<li><code>numBuffersLeft--</code>；</li>\n<li>先放 <a class=\"term term-mono\" href=\"../terms/pending-output-buffers.html\" data-term=\"pending-output-buffers\">pendingOutputBuffers</a>，等 shutter 到了再放行；</li>\n<li>最后 <a class=\"term term-mono\" href=\"../terms/queue-buffer.html\" data-term=\"queue-buffer\">returnBuffer()</a> → <code>Surface::queueBuffer()</code>。</li>\n</ul>\n"
+      },
+      {
+        "id": "s5",
+        "titleHtml": "4. HAL 没用掉的 buffer：<code>returnStreamBuffers</code>",
+        "titlePlain": "4. HAL 没用掉的 buffer：returnStreamBuffers",
+        "isNoncore": false,
+        "html": "<p>HAL 如果最终没用这个 buffer，调：</p>\n<div class=\"code-block\"><div class=\"code-bar\"><span class=\"code-lang\">C++</span><button type=\"button\" class=\"code-copy\" aria-label=\"复制代码\">复制</button></div><pre><code>returnStreamBuffers(StreamBuffer[])</code></pre></div>\n<p>框架同样用 <a class=\"term term-mono\" href=\"../terms/buffer-id.html\" data-term=\"buffer-id\">bufferId</a> 找回 handle，然后 <a class=\"term term-mono\" href=\"../terms/queue-buffer.html\" data-term=\"queue-buffer\">returnBuffer()</a>。\n这类 buffer 没有有效 timestamp（0），会被丢弃/取消，不会当成一帧图像。</p>\n"
+      },
+      {
+        "id": "s6",
+        "titleHtml": "5. 为什么用 <code>bufferId</code>",
+        "titlePlain": "5. 为什么用 bufferId",
+        "isNoncore": false,
+        "html": "<ul>\n<li><a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a> 是“这一帧”的编号；</li>\n<li><a class=\"term term-mono\" href=\"../terms/buffer-id.html\" data-term=\"buffer-id\">bufferId</a> 是“这个 buffer”的编号；</li>\n<li>一个 buffer 可能先被 HAL 要来，过几帧才用，所以不能用 frameNumber 绑定；</li>\n<li><a class=\"term term-mono\" href=\"../terms/buffer-records.html\" data-term=\"buffer-records\">BufferRecords</a> 缓存 <code>bufferId ↔ handle</code>，避免每帧重复传 handle。</li>\n</ul>\n"
+      },
+      {
+        "id": "s7",
+        "titleHtml": "非核心（先知道有这回事）",
+        "titlePlain": "非核心（先知道有这回事）",
+        "isNoncore": true,
+        "html": "<ul>\n<li><a class=\"term term-mono\" href=\"../terms/max-buffers.html\" data-term=\"max-buffers\">maxBuffers</a> 是每条流的并发上限。</li>\n<li>state machine 还处理“准备 idle 但还有 buffer 在外面”的情况。</li>\n<li>框架自己的 <a class=\"term term-mono\" href=\"../terms/camera3-buffer-manager.html\" data-term=\"camera3-buffer-manager\">Camera3BufferManager</a> 是另一条 buffer 复用路径，不是本课主线。</li>\n</ul>\n"
+      }
+    ],
+    "aiText": "一句话\nHAL-managed 流的 buffer 不是请求时由框架取好的，而是：\n\n框架先给空位；HAL 需要时 requestStreamBuffers；框架给 handle + bufferId；\nHAL 用完在 processCaptureResult 里用 bufferId 归还。\n\n1. 请求阶段：框架只给空位\n对标记为 HAL-managed 的 output stream，prepareHalRequests() 不 dequeue，而是填：\nC++复制buffer.stream = outputStream->asHalStream();\nbuffer.buffer = nullptr;\nbuffer.bufferId = 0;          // BUFFER_ID_NO_BUFFER\nbuffer.status = CAMERA_BUFFER_STATUS_OK;\nbuffer.acquire_fence = -1;\nbuffer.release_fence = -1;\n然后：\n\noutputStream->markUnpreparable()：在 HAL 可能来要 buffer 期间，阻止 App 再 prepare；\nprocessCaptureRequest 里这条流的 output buffer 就是空位。\n\n2. HAL 来要 buffer：requestStreamBuffers\nHAL 调：\nC++复制ICameraDeviceCallback.requestStreamBuffers(BufferRequest[])\n每个 BufferRequest 有：\n\nstreamId\nnumBuffersRequested\n\n框架 requestStreamBuffers() 做：\n\n状态机检查\n\n只有 session 已配置/活跃时才允许；\nconfigure 或 idle 期间返回 FAILED_CONFIGURING。\n\n数量检查\n\n当前已发出 + 这次要的 <= max_buffers；\n超了返回 MAX_BUFFER_EXCEEDED。\n\n取 buffer\n\noutputStream->getBuffer()：dequeue 或 attach 一个 gralloc buffer。\n\n登记 bufferId\n\nBufferRecords::pushInflightRequestBuffer(bufferId, handle, streamId)。\n\n返回给 HAL\n\nStreamBuffer 里带 bufferId、handle、acquire fence。\n\n关键：这些 buffer 不绑定某一帧。HAL 可以：\n\n用在某一帧的输出；\n先要来备用；\n用于内部处理。\n\n3. HAL 还 buffer：processCaptureResult\n如果 buffer 用于某一帧，HAL 在 processCaptureResult 里带：\n\nstreamId\nbufferId\nstatus\nreleaseFence\n\n框架 processOneCaptureResultLocked()：\n\n用 bufferId 调 BufferRecords::popInflightRequestBuffer() 找回 handle；\n把 release fence 转成 fd；\n填成 camera_stream_buffer_t。\n\n然后 processCaptureResult()：\n\nnumBuffersLeft--；\n先放 pendingOutputBuffers，等 shutter 到了再放行；\n最后 returnBuffer() → Surface::queueBuffer()。\n\n4. HAL 没用掉的 buffer：returnStreamBuffers\nHAL 如果最终没用这个 buffer，调：\nC++复制returnStreamBuffers(StreamBuffer[])\n框架同样用 bufferId 找回 handle，然后 returnBuffer()。\n这类 buffer 没有有效 timestamp（0），会被丢弃/取消，不会当成一帧图像。\n\n5. 为什么用 bufferId\nframeNumber 是“这一帧”的编号；\nbufferId 是“这个 buffer”的编号；\n一个 buffer 可能先被 HAL 要来，过几帧才用，所以不能用 frameNumber 绑定；\nBufferRecords 缓存 bufferId ↔ handle，避免每帧重复传 handle。\n\n非核心（先知道有这回事）\nmaxBuffers 是每条流的并发上限。\nstate machine 还处理“准备 idle 但还有 buffer 在外面”的情况。\n框架自己的 Camera3BufferManager 是另一条 buffer 复用路径，不是本课主线。"
+  },
+  "09": {
+    "sections": [
+      {
+        "id": "s1",
+        "titleHtml": "一句话",
+        "titlePlain": "一句话",
+        "isNoncore": false,
+        "html": "<p>异常路径的目标只有一个：</p>\n<blockquote class=\"key-quote\">\n<p><strong>把 in-flight 账本清干净，把 buffer 还给 stream，别泄漏，也别让 App 收到错乱的结果。</strong></p>\n</blockquote>\n"
+      },
+      {
+        "id": "s2",
+        "titleHtml": "1. HAL 报错：<code>notifyError</code>",
+        "titlePlain": "1. HAL 报错：notifyError",
+        "isNoncore": false,
+        "html": "<p>HAL 通过 <code>ICameraDeviceCallback.notify(ERROR_*)</code> 报错：</p>\n<div class=\"table-wrap\"><table class=\"compare-table\">\n<thead>\n<tr>\n<th>HAL 错误</th>\n<th>框架处理</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/notify-error.html\" data-term=\"notify-error\">ERROR_DEVICE</a></td>\n<td>设备级错误，进入 error state</td>\n</tr>\n<tr>\n<td><code>ERROR_REQUEST</code></td>\n<td>这个 request 失败，<code>skipResultMetadata = true</code></td>\n</tr>\n<tr>\n<td><code>ERROR_RESULT</code></td>\n<td>result 失败，<code>skipResultMetadata = true</code>，buffer 错误要通知 App</td>\n</tr>\n<tr>\n<td><code>ERROR_BUFFER</code></td>\n<td>框架不依赖它；看 buffer 自己的 <code>status</code></td>\n</tr>\n</tbody>\n</table></div>\n<p>对 request/result 错误：</p>\n<ul>\n<li>找到 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a>；</li>\n<li><code>requestStatus = 错误码</code>；</li>\n<li><code>skipResultMetadata = true</code>；</li>\n<li>设置 <code>errorBufStrategy</code>：\n<ul>\n<li><code>ERROR_BUF_CACHE</code>：错误 buffer 先缓存，等 shutter/结果；</li>\n<li><code>ERROR_BUF_RETURN</code>：直接还给 BufferQueue；</li>\n<li><code>ERROR_BUF_RETURN_NOTIFY</code>：还 buffer，并给 App 发 <code>ERROR_CAMERA_BUFFER</code>；</li>\n</ul>\n</li>\n<li>如果 buffer 已经回来，<code>removeInFlightRequestIfReadyLocked()</code> 可以直接销账；</li>\n<li>最后给 App 发 <code>onDeviceError</code>。</li>\n</ul>\n"
+      },
+      {
+        "id": "s3",
+        "titleHtml": "2. Flush 与 disconnect：两件容易混在一起的事",
+        "titlePlain": "2. Flush 与 disconnect：两件容易混在一起的事",
+        "isNoncore": false,
+        "html": "<h3><code>Camera3Device::flush()</code> 做什么</h3>\n<ol>\n<li><code>mRequestThread-&gt;clear()</code>：\n<ul>\n<li>清掉 <code>mRequestQueue</code> 和 repeating；</li>\n<li>队列里还没提交的请求也会被分配“本应使用的 <code>frameNumber = mFrameNumber++</code>”，并以 <code>ERROR_CAMERA_REQUEST</code> 通知 App；</li>\n<li>清掉待处理的 trigger。</li>\n</ul>\n</li>\n<li><code>mRequestThread-&gt;flush()</code>：调用 HAL 的 <code>flush()</code>，HAL 必须尽快把已经收下的 in-flight 请求结果和 buffer 还回来。</li>\n</ol>\n<p>注意：<code>Camera3Device::flush()</code> <strong>不会</strong>调用 <a class=\"term term-mono\" href=\"../terms/flush-inflight.html\" data-term=\"flush-inflight\">flushInflightRequests()</a>，也不会直接清空 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">mInFlightMap</a>；在途请求要靠 HAL 的 <code>flush()</code> 回调把结果还回来、逐步销账。</p>\n<h3><code>flushInflightRequests()</code>：disconnect 时的兜底收尾</h3>\n<p><code>flushInflightRequests()</code> 是设备断开时的兜底清理：<code>Camera3Device::disconnectImpl()</code> 在 HAL <code>close()</code> 之后调用它（offline session disconnect 也有对应清理）。它做两件事：</p>\n<ol>\n<li>遍历 <code>mInFlightMap</code>，把 <a class=\"term term-mono\" href=\"../terms/pending-output-buffers.html\" data-term=\"pending-output-buffers\">pendingOutputBuffers</a> 等已缓存但还没放行的 buffer 还给对应 stream，并清空 <code>mInFlightMap</code>；</li>\n<li>把 <a class=\"term term-mono\" href=\"../terms/buffer-records.html\" data-term=\"buffer-records\">BufferRecords</a> 里还没归还的 HAL-managed buffer 收回来。</li>\n</ol>\n<p>对 HAL-managed：</p>\n<div class=\"code-block\"><div class=\"code-bar\"><span class=\"code-lang\">C++</span><button type=\"button\" class=\"code-copy\" aria-label=\"复制代码\">复制</button></div><pre><code>getInflightRequestBufferKeys(&amp;bufferIds);\nfor (bufferId : bufferIds) {\n    popInflightRequestBuffer(bufferId, &amp;buffer, &amp;streamId);\n    streamBuffer.status = CAMERA_BUFFER_STATUS_ERROR;\n    stream-&gt;returnBuffer(streamBuffer, /*timestamp*/0, ...);\n}</code></pre></div>\n<p>也就是：</p>\n<ul>\n<li>用 <a class=\"term term-mono\" href=\"../terms/buffer-id.html\" data-term=\"buffer-id\">bufferId</a> 找回 handle；</li>\n<li>标记 <code>ERROR</code>；</li>\n<li>timestamp 0；</li>\n<li>还给 stream（最终走 <code>cancelBuffer</code>/丢弃，不会当成一帧图像）。</li>\n</ul>\n<p>一句话区分：</p>\n<blockquote>\n<p><strong><code>flush()</code> 负责清队列并通知 HAL flush；<code>flushInflightRequests()</code> 是 disconnect 关闭 HAL 之后的兜底回收。</strong></p>\n</blockquote>\n"
+      },
+      {
+        "id": "s4",
+        "titleHtml": "3. 状态机：flush/configure 期间不许再要 buffer",
+        "titlePlain": "3. 状态机：flush/configure 期间不许再要 buffer",
+        "isNoncore": false,
+        "html": "<p><a class=\"term term-mono\" href=\"../terms/request-stream-buffers.html\" data-term=\"request-stream-buffers\">requestStreamBuffers</a> 只在 session 已配置/活跃时允许：</p>\n<ul>\n<li>configure 中：<code>FAILED_CONFIGURING</code>；</li>\n<li>idle/flush 中：不允许新 buffer 请求；</li>\n<li><a class=\"term term-mono\" href=\"../terms/mark-unpreparable.html\" data-term=\"mark-unpreparable\">markUnpreparable()</a> 防止 App 在 HAL 可能来要 buffer 时调用 <code>prepare</code>。</li>\n</ul>\n<p>这样 flush 或 disconnect 之后不会又有新的 HAL buffer 请求冒出来，账本才能清干净。</p>\n"
+      },
+      {
+        "id": "s5",
+        "titleHtml": "4. 关键不变量",
+        "titlePlain": "4. 关键不变量",
+        "isNoncore": false,
+        "html": "<ul>\n<li>普通 <code>flush()</code> 后要等 HAL 把在途结果归还；disconnect 收尾时由 <a class=\"term term-mono\" href=\"../terms/flush-inflight.html\" data-term=\"flush-inflight\">flushInflightRequests()</a> 兜底清空 <a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">mInFlightMap</a> 并归还剩余 buffer；</li>\n<li>每个 HAL-managed <a class=\"term term-mono\" href=\"../terms/buffer-id.html\" data-term=\"buffer-id\">bufferId</a> 必须能找回 handle，否则报错；</li>\n<li>收尾归还的 buffer 状态是 <code>ERROR</code>、timestamp 0，消费者不会把它当正常帧；</li>\n<li>不允许 buffer 泄漏到 BufferQueue 之外。</li>\n</ul>\n"
+      },
+      {
+        "id": "s6",
+        "titleHtml": "非核心（先知道有这回事）",
+        "titlePlain": "非核心（先知道有这回事）",
+        "isNoncore": true,
+        "html": "<ul>\n<li><a class=\"term term-mono\" href=\"../terms/notify-error.html\" data-term=\"notify-error\">ERROR_DEVICE</a> 可能导致整个 device 进入 error state，后续请求都失败。</li>\n<li>shared/offline session 的清理路径更复杂，本课不展开。</li>\n<li><a class=\"term term-mono\" href=\"../terms/camera3-buffer-manager.html\" data-term=\"camera3-buffer-manager\">Camera3BufferManager</a> 的 flush / 回收逻辑也不是本课主线。</li>\n</ul>\n"
+      }
+    ],
+    "aiText": "一句话\n异常路径的目标只有一个：\n\n把 in-flight 账本清干净，把 buffer 还给 stream，别泄漏，也别让 App 收到错乱的结果。\n\n1. HAL 报错：notifyError\nHAL 通过 ICameraDeviceCallback.notify(ERROR_*) 报错：\n\nHAL 错误\n框架处理\n\nERROR_DEVICE\n设备级错误，进入 error state\n\nERROR_REQUEST\n这个 request 失败，skipResultMetadata = true\n\nERROR_RESULT\nresult 失败，skipResultMetadata = true，buffer 错误要通知 App\n\nERROR_BUFFER\n框架不依赖它；看 buffer 自己的 status\n\n对 request/result 错误：\n\n找到 InFlightRequest；\nrequestStatus = 错误码；\nskipResultMetadata = true；\n设置 errorBufStrategy：\n\nERROR_BUF_CACHE：错误 buffer 先缓存，等 shutter/结果；\nERROR_BUF_RETURN：直接还给 BufferQueue；\nERROR_BUF_RETURN_NOTIFY：还 buffer，并给 App 发 ERROR_CAMERA_BUFFER；\n\n如果 buffer 已经回来，removeInFlightRequestIfReadyLocked() 可以直接销账；\n最后给 App 发 onDeviceError。\n\n2. Flush 与 disconnect：两件容易混在一起的事\nCamera3Device::flush() 做什么\n\nmRequestThread->clear()：\n\n清掉 mRequestQueue 和 repeating；\n队列里还没提交的请求也会被分配“本应使用的 frameNumber = mFrameNumber++”，并以 ERROR_CAMERA_REQUEST 通知 App；\n清掉待处理的 trigger。\n\nmRequestThread->flush()：调用 HAL 的 flush()，HAL 必须尽快把已经收下的 in-flight 请求结果和 buffer 还回来。\n\n注意：Camera3Device::flush() 不会调用 flushInflightRequests()，也不会直接清空 mInFlightMap；在途请求要靠 HAL 的 flush() 回调把结果还回来、逐步销账。\nflushInflightRequests()：disconnect 时的兜底收尾\nflushInflightRequests() 是设备断开时的兜底清理：Camera3Device::disconnectImpl() 在 HAL close() 之后调用它（offline session disconnect 也有对应清理）。它做两件事：\n\n遍历 mInFlightMap，把 pendingOutputBuffers 等已缓存但还没放行的 buffer 还给对应 stream，并清空 mInFlightMap；\n把 BufferRecords 里还没归还的 HAL-managed buffer 收回来。\n\n对 HAL-managed：\nC++复制getInflightRequestBufferKeys(&bufferIds);\nfor (bufferId : bufferIds) {\n    popInflightRequestBuffer(bufferId, &buffer, &streamId);\n    streamBuffer.status = CAMERA_BUFFER_STATUS_ERROR;\n    stream->returnBuffer(streamBuffer, /*timestamp*/0, ...);\n}\n也就是：\n\n用 bufferId 找回 handle；\n标记 ERROR；\ntimestamp 0；\n还给 stream（最终走 cancelBuffer/丢弃，不会当成一帧图像）。\n\n一句话区分：\n\nflush() 负责清队列并通知 HAL flush；flushInflightRequests() 是 disconnect 关闭 HAL 之后的兜底回收。\n\n3. 状态机：flush/configure 期间不许再要 buffer\nrequestStreamBuffers 只在 session 已配置/活跃时允许：\n\nconfigure 中：FAILED_CONFIGURING；\nidle/flush 中：不允许新 buffer 请求；\nmarkUnpreparable() 防止 App 在 HAL 可能来要 buffer 时调用 prepare。\n\n这样 flush 或 disconnect 之后不会又有新的 HAL buffer 请求冒出来，账本才能清干净。\n\n4. 关键不变量\n普通 flush() 后要等 HAL 把在途结果归还；disconnect 收尾时由 flushInflightRequests() 兜底清空 mInFlightMap 并归还剩余 buffer；\n每个 HAL-managed bufferId 必须能找回 handle，否则报错；\n收尾归还的 buffer 状态是 ERROR、timestamp 0，消费者不会把它当正常帧；\n不允许 buffer 泄漏到 BufferQueue 之外。\n\n非核心（先知道有这回事）\nERROR_DEVICE 可能导致整个 device 进入 error state，后续请求都失败。\nshared/offline session 的清理路径更复杂，本课不展开。\nCamera3BufferManager 的 flush / 回收逻辑也不是本课主线。"
+  },
+  "10": {
+    "sections": [
+      {
+        "id": "s1",
+        "titleHtml": "一条 request 的完整路径（AIDL + FMQ + HAL-managed）",
+        "titlePlain": "一条 request 的完整路径（AIDL + FMQ + HAL-managed）",
+        "isNoncore": false,
+        "html": "<div class=\"diagram-block\"><pre>App\n │  capture / burst / repeating / reprocess / ZSL / HFR\n ▼\nCameraDeviceClient\n │  Surface → {streamId, surfaceId}\n │  + OUTPUT_STREAMS / INPUT_STREAMS / REQUEST_ID\n ▼\nCamera3Device\n │  CaptureRequest\n │  queue / repeating\n │  出队时分配 frameNumber\n ▼\nRequestThread\n │  trigger / override / mapper / sort\n │  HAL-managed：output buffer 只给空位\n │  registerInFlight()\n ▼\nAIDL processCaptureRequest\n │  settings 写 request FMQ\n │  output buffer 是空位\n ▼\nHAL\n │  requestStreamBuffers → 框架给 handle + bufferId\n │  填充图像\n ▼\nprocessCaptureResult + notify(SHUTTER)\n │  result metadata 写 result FMQ\n │  buffer 带 bufferId 回来\n ▼\nCamera3Device\n │  按 frameNumber 找 InFlightRequest\n │  按 bufferId 找 handle\n │  pendingMetadata / pendingOutputBuffers\n ▼\nmResultQueue → FrameProcessorBase → CameraDeviceClient\n │  metadata FMQ → onResultReceived\n │  buffer → Surface::queueBuffer\n ▼\nApp</pre></div>\n"
+      },
+      {
+        "id": "s2",
+        "titleHtml": "三套编号，各管一件事",
+        "titlePlain": "三套编号，各管一件事",
+        "isNoncore": false,
+        "html": "<div class=\"table-wrap\"><table class=\"compare-table\">\n<thead>\n<tr>\n<th>编号</th>\n<th>谁分配</th>\n<th>标识什么</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/request-id.html\" data-term=\"request-id\">requestId</a></td>\n<td><a class=\"term term-mono\" href=\"../terms/camera-device-client.html\" data-term=\"camera-device-client\">CameraDeviceClient</a></td>\n<td>App 的一次提交/请求</td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a></td>\n<td><a class=\"term term-mono\" href=\"../terms/request-thread.html\" data-term=\"request-thread\">RequestThread</a></td>\n<td>一帧在 HAL 流水线里的顺序</td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/burst-id.html\" data-term=\"burst-id\">burstId</a></td>\n<td><a class=\"term term-mono\" href=\"../terms/camera3-device.html\" data-term=\"camera3-device\">convertMetadataListToRequestListLocked</a></td>\n<td>burst 内第几帧</td>\n</tr>\n<tr>\n<td><a class=\"term term-mono\" href=\"../terms/buffer-id.html\" data-term=\"buffer-id\">bufferId</a></td>\n<td><a class=\"term term-mono\" href=\"../terms/buffer-records.html\" data-term=\"buffer-records\">BufferRecords</a></td>\n<td>一个 HAL-managed buffer</td>\n</tr>\n</tbody>\n</table></div>\n"
+      },
+      {
+        "id": "s3",
+        "titleHtml": "三个关键结论",
+        "titlePlain": "三个关键结论",
+        "isNoncore": false,
+        "html": "<ol>\n<li>\n<p><strong>metadata 和 buffer 是两条流</strong></p>\n<ul>\n<li>metadata 走 FMQ / 结果队列；</li>\n<li>buffer 走 handle / bufferId / Surface；</li>\n<li>靠 <a class=\"term term-mono\" href=\"../terms/frame-number.html\" data-term=\"frame-number\">frameNumber</a> 对齐。</li>\n</ul>\n</li>\n<li>\n<p><strong>HAL-managed buffer 是“按需”的</strong></p>\n<ul>\n<li>请求时只给空位；</li>\n<li>HAL 用 <a class=\"term term-mono\" href=\"../terms/request-stream-buffers.html\" data-term=\"request-stream-buffers\">requestStreamBuffers</a> 要；</li>\n<li>结果用 <a class=\"term term-mono\" href=\"../terms/buffer-id.html\" data-term=\"buffer-id\">bufferId</a> 还；</li>\n<li>disconnect 收尾的 <a class=\"term term-mono\" href=\"../terms/flush-inflight.html\" data-term=\"flush-inflight\">flushInflightRequests()</a> 也按 <code>bufferId</code> 找回并归还；普通 <code>flush()</code> 只清队列并调 HAL 的 <code>flush()</code>。</li>\n</ul>\n</li>\n<li>\n<p><strong><a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest</a> 是每帧账本</strong></p>\n<ul>\n<li>记录还差几个 buffer、metadata 到没到、shutter 到没到；</li>\n<li>三样齐了才销账；</li>\n<li>repeating 复用 <a class=\"term term-mono\" href=\"../terms/capture-request.html\" data-term=\"capture-request\">CaptureRequest</a>，但账本保存的是每帧副本。</li>\n</ul>\n</li>\n</ol>\n"
+      },
+      {
+        "id": "s4",
+        "titleHtml": "代码阅读路线",
+        "titlePlain": "代码阅读路线",
+        "isNoncore": false,
+        "html": "<p>按这条线读，最省力：</p>\n<ol>\n<li><code>CameraDeviceClient::submitRequestList()</code></li>\n<li><code>Camera3Device::convertMetadataListToRequestListLocked()</code></li>\n<li><code>Camera3Device::RequestThread::prepareHalRequests()</code></li>\n<li><a class=\"term term-mono\" href=\"../terms/inflight-request.html\" data-term=\"inflight-request\">InFlightRequest.h</a></li>\n<li><code>AidlHalInterface::processBatchCaptureRequests()</code></li>\n<li><code>AidlCamera3Device::requestStreamBuffers()</code></li>\n<li><code>Camera3OutputUtils.cpp: processCaptureResult()</code></li>\n<li><code>Camera3OutputUtils.cpp: notifyShutter()</code></li>\n<li><code>FrameProcessorBase::processNewFrames()</code></li>\n<li><code>CameraDeviceClient::onResultAvailable()</code></li>\n</ol>\n"
+      },
+      {
+        "id": "s5",
+        "titleHtml": "可选专题",
+        "titlePlain": "可选专题",
+        "isNoncore": false,
+        "html": "<ul>\n<li>FMQ 的读写细节、大小计算、回退路径</li>\n<li><a class=\"term term-mono\" href=\"../terms/buffer-records.html\" data-term=\"buffer-records\">BufferRecords</a> 的 bufferId 缓存与回收</li>\n<li>shared session 与 <a class=\"term term-mono\" href=\"../terms/shared-stream.html\" data-term=\"shared-stream\">Camera3StreamSplitter</a></li>\n<li>offline session</li>\n<li>HAL3 spec 与 <a class=\"term\" href=\"../terms/aidl.html\" data-term=\"aidl\">AIDL</a> 接口字段</li>\n<li>性能：in-flight 深度、buffer 数量、HFR batch</li>\n</ul>\n"
+      }
+    ],
+    "aiText": "一条 request 的完整路径（AIDL + FMQ + HAL-managed）\nApp\n │  capture / burst / repeating / reprocess / ZSL / HFR\n ▼\nCameraDeviceClient\n │  Surface → {streamId, surfaceId}\n │  + OUTPUT_STREAMS / INPUT_STREAMS / REQUEST_ID\n ▼\nCamera3Device\n │  CaptureRequest\n │  queue / repeating\n │  出队时分配 frameNumber\n ▼\nRequestThread\n │  trigger / override / mapper / sort\n │  HAL-managed：output buffer 只给空位\n │  registerInFlight()\n ▼\nAIDL processCaptureRequest\n │  settings 写 request FMQ\n │  output buffer 是空位\n ▼\nHAL\n │  requestStreamBuffers → 框架给 handle + bufferId\n │  填充图像\n ▼\nprocessCaptureResult + notify(SHUTTER)\n │  result metadata 写 result FMQ\n │  buffer 带 bufferId 回来\n ▼\nCamera3Device\n │  按 frameNumber 找 InFlightRequest\n │  按 bufferId 找 handle\n │  pendingMetadata / pendingOutputBuffers\n ▼\nmResultQueue → FrameProcessorBase → CameraDeviceClient\n │  metadata FMQ → onResultReceived\n │  buffer → Surface::queueBuffer\n ▼\nApp\n\n三套编号，各管一件事\n编号\n谁分配\n标识什么\n\nrequestId\nCameraDeviceClient\nApp 的一次提交/请求\n\nframeNumber\nRequestThread\n一帧在 HAL 流水线里的顺序\n\nburstId\nconvertMetadataListToRequestListLocked\nburst 内第几帧\n\nbufferId\nBufferRecords\n一个 HAL-managed buffer\n\n三个关键结论\nmetadata 和 buffer 是两条流\n\nmetadata 走 FMQ / 结果队列；\nbuffer 走 handle / bufferId / Surface；\n靠 frameNumber 对齐。\n\nHAL-managed buffer 是“按需”的\n\n请求时只给空位；\nHAL 用 requestStreamBuffers 要；\n结果用 bufferId 还；\ndisconnect 收尾的 flushInflightRequests() 也按 bufferId 找回并归还；普通 flush() 只清队列并调 HAL 的 flush()。\n\nInFlightRequest 是每帧账本\n\n记录还差几个 buffer、metadata 到没到、shutter 到没到；\n三样齐了才销账；\nrepeating 复用 CaptureRequest，但账本保存的是每帧副本。\n\n代码阅读路线\n按这条线读，最省力：\n\nCameraDeviceClient::submitRequestList()\nCamera3Device::convertMetadataListToRequestListLocked()\nCamera3Device::RequestThread::prepareHalRequests()\nInFlightRequest.h\nAidlHalInterface::processBatchCaptureRequests()\nAidlCamera3Device::requestStreamBuffers()\nCamera3OutputUtils.cpp: processCaptureResult()\nCamera3OutputUtils.cpp: notifyShutter()\nFrameProcessorBase::processNewFrames()\nCameraDeviceClient::onResultAvailable()\n\n可选专题\nFMQ 的读写细节、大小计算、回退路径\nBufferRecords 的 bufferId 缓存与回收\nshared session 与 Camera3StreamSplitter\noffline session\nHAL3 spec 与 AIDL 接口字段\n性能：in-flight 深度、buffer 数量、HFR batch"
+  }
+}

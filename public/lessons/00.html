@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-style="a">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f2ea">
+  <title>第 0 课 · 一条 request 的旅程 — Camera Framework 互动知识库</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body data-page="lesson" data-lesson-id="00">
+  
+  <svg class="svg-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="i-aperture" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 3.4 8.2 10h7.6L12 3.4Zm8.6 5.3-6.6.2 3.8 6.3 2.8-6.5ZM20 15.4l-5.7-3.5-2 7 7.7-3.5Zm-9.7 5-2.2-6.5-5.7 3.6 7.9 2.9Zm-8-5.2 6.3-2.2-3.8-6.2-2.5 8.4Zm2.6-9.2 5.5 3.4 2.2-6.6-7.7 3.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24">
+      <path d="M12 2.8c.6 4.6 3 7 7.6 7.6-4.6.6-7 3-7.6 7.6-.6-4.6-3-7-7.6-7.6 4.6-.6 7-3 7.6-7.6Z" fill="currentColor"/>
+      <path d="M19 15.2c.3 2.1 1.3 3.1 3.4 3.4-2.1.3-3.1 1.3-3.4 3.4-.3-2.1-1.3-3.1-3.4-3.4 2.1-.3 3.1-1.3 3.4-3.4Z" fill="currentColor" opacity=".7"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 7.5V12l3.2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="m5 12.5 4.3 4.3L19 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M4 12h15m-5.5-5.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+
+  <div class="reading-progress" aria-hidden="true"><div id="readingProgressBar"></div></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      
+        <a class="brand" href="../index.html" aria-label="Camera Framework 互动知识库首页">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-aperture"></use></svg></span>
+          <span class="brand-text">
+            <span class="brand-name">CFW 知识库</span>
+            <span class="brand-sub">Camera Framework</span>
+          </span>
+        </a>
+      <div class="topbar-lesson">
+        <span class="lesson-pill">第 0 课</span>
+        <span class="lesson-crumb">一条 request 的旅程</span>
+      </div>
+      <div class="topbar-actions">
+        
+        <div class="style-switch" role="group" aria-label="切换界面风格">
+          <button type="button" class="style-btn" data-style-btn="a" title="风格 A · 纸感文档" aria-pressed="false"><span class="sw-letter">A</span><span class="sw-name">纸感</span></button>
+          <button type="button" class="style-btn" data-style-btn="b" title="风格 B · 卡片工作台" aria-pressed="false"><span class="sw-letter">B</span><span class="sw-name">卡片</span></button>
+          <button type="button" class="style-btn" data-style-btn="c" title="风格 C · 夜读双栏" aria-pressed="false"><span class="sw-letter">C</span><span class="sw-name">夜读</span></button>
+        </div>
+        <button type="button" class="top-quiz-btn js-open-quiz" id="topQuizBtn" aria-label="打开本章测试">
+          <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+          <span><span class="hide-mobile">本章</span>测试</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    
+    <aside class="sidebar" aria-label="主线课程导航">
+      <div class="side-head">
+        <a class="course-cover" href="../index.html" aria-label="课程首页"><svg class="icon" aria-hidden="true"><use href="#i-aperture"></use></svg></a>
+        <a class="side-head-link" href="../index.html">
+          <strong>Camera Framework</strong>
+          <span>请求链路 · 互动知识库</span>
+        </a>
+      </div>
+      <div class="side-section">
+        <p class="side-label">主线课程 · 13 节</p>
+        <nav class="course-nav" aria-label="主线课程列表">
+          <a class="course-item is-active" href="../lessons/00.html" data-side-lesson="00" aria-current="page">
+      <span class="course-num">00</span>
+      <span class="course-name">总览与三条流</span>
+      <span class="course-mark">当前</span>
+    </a>
+<a class="course-item" href="../lessons/01.html" data-side-lesson="01">
+      <span class="course-num">01</span>
+      <span class="course-name">会话与流</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/02a.html" data-side-lesson="02a">
+      <span class="course-num">02A</span>
+      <span class="course-name">capture / burst / repeating</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/02b.html" data-side-lesson="02b">
+      <span class="course-num">02B</span>
+      <span class="course-name">reprocess / ZSL</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/02c.html" data-side-lesson="02c">
+      <span class="course-num">02C</span>
+      <span class="course-name">HFR 批处理</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/03.html" data-side-lesson="03">
+      <span class="course-num">03</span>
+      <span class="course-name">进入 CameraDeviceClient</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/04.html" data-side-lesson="04">
+      <span class="course-num">04</span>
+      <span class="course-name">CaptureRequest 与队列</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/05.html" data-side-lesson="05">
+      <span class="course-num">05</span>
+      <span class="course-name">RequestThread 与 prepare</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/06.html" data-side-lesson="06">
+      <span class="course-num">06</span>
+      <span class="course-name">InFlightRequest 账本</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/07.html" data-side-lesson="07">
+      <span class="course-num">07</span>
+      <span class="course-name">HAL 返回与分发</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/08.html" data-side-lesson="08">
+      <span class="course-num">08</span>
+      <span class="course-name">HAL-managed Buffer</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/09.html" data-side-lesson="09">
+      <span class="course-num">09</span>
+      <span class="course-name">异常与特殊路径</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/10.html" data-side-lesson="10">
+      <span class="course-num">10</span>
+      <span class="course-name">端到端总结</span>
+      <span class="course-mark"></span>
+    </a>
+        </nav>
+      </div>
+      <div class="side-section">
+        <p class="side-label">本课快捷入口</p>
+        <div class="side-quick-links">
+          <a href="#s1"><span class="quick-dot"></span>核心结论</a>
+<a href="#s2"><span class="quick-dot"></span>三个关键点</a>
+<a href="#s3"><span class="quick-dot"></span>三条流</a>
+<a href="#s4"><span class="quick-dot"></span>两个账本</a>
+          <a href="#s-quiz"><span class="quick-dot"></span>章节测试</a>
+        </div>
+      </div>
+      <div class="side-tip">
+        <span class="side-tip-icon">✦</span>
+        <div>
+          <strong>试试划词问 AI</strong>
+          <p>选中正文任意一段文字，点浮出的「问 AI 助教」，真实模型结合本课回答。</p>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary side-quiz-btn js-open-quiz">
+        <span>开始本章测试</span>
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+      </button>
+      <p class="side-foot">第 0 课 · 4 道题 · 约 2 分钟</p>
+    </aside>
+
+    <div class="main-col">
+      <div class="content-grid">
+        <main class="page">
+          <nav class="page-breadcrumb" aria-label="面包屑">
+            <a href="../index.html">← 全部课程</a>
+            <span class="crumb-sep">/</span>
+            <span>第 0 课</span>
+            <span class="crumb-sep">/</span>
+            <span>总览 · 三条流</span>
+          </nav>
+
+          <article class="article prose" id="article" aria-label="第 0 课正文">
+            <header class="article-header" id="article-top">
+              <div class="eyebrow">
+                <span class="eyebrow-pill">第 0 课</span>
+                <span class="eyebrow-dot"></span>
+                <span>主线课程 · 总览 · 三条流</span>
+              </div>
+              <h1>一条 request 的旅程</h1>
+              <p class="article-sub">先看全景：一次 request 如何从 App 出发，经 CameraDeviceClient、Camera3Device 和 HAL，再把 metadata 与 buffer 带回 App。</p>
+              <div class="article-stats">
+                <span class="stat-chip"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>约 5 分钟</span>
+                <span class="stat-chip">4 道章节测试</span>
+                <span class="stat-chip stat-chip-accent"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>覆盖本章核心与易错点</span>
+              </div>
+            </header>
+
+            <blockquote class="scope-note">
+              <p><strong>本课范围</strong>　先建立整条链路的心智模型；HAL 只展开到 AIDL 接口层，细节后面逐课拆开。</p>
+            </blockquote>
+            
+            <section class="lesson-section" id="s1" data-toc>
+              <h2>核心结论</h2>
+              <p>App 的一次 request，在 Camera Framework 里大致走这样一条路：</p>
+<div class="diagram-block"><pre>App
+ │  提交 request（带 Surface、settings）
+ ▼
+CameraDeviceClient
+ │  把 Surface 翻译成 streamId / surfaceId
+ │  补上 requestId 和输出流信息
+ ▼
+Camera3Device + RequestThread
+ │  变成内部 CaptureRequest
+ │  分配 frameNumber
+ │  取出空 buffer
+ │  登记 InFlightRequest
+ ▼
+HAL
+ │  处理请求，填充图像
+ ▼
+HAL 回调
+ │  processCaptureResult：还 metadata / buffer
+ │  notify(SHUTTER)：还快门时间
+ ▼
+Camera3Device
+ │  按 frameNumber 对齐三样东西
+ ▼
+App
+   onCaptureStarted / onResultReceived
+   buffer 回到 Surface 的消费者</pre></div>
+
+            </section>
+
+            <section class="lesson-section" id="s2" data-toc>
+              <h2>三个关键点</h2>
+              <ol>
+<li>
+<p><strong><a class="term term-mono" href="../terms/camera-device-client.html" data-term="camera-device-client">CameraDeviceClient</a> 是翻译官</strong></p>
+<ul>
+<li>把 App 的 <code>Surface</code> 翻译成 <code>streamId + surfaceId</code></li>
+<li>补 <a class="term term-mono" href="../terms/request-id.html" data-term="request-id">requestId</a></li>
+<li>把请求交给 <a class="term term-mono" href="../terms/camera3-device.html" data-term="camera3-device">Camera3Device</a></li>
+</ul>
+</li>
+<li>
+<p><strong><code>Camera3Device</code> / <a class="term term-mono" href="../terms/request-thread.html" data-term="request-thread">RequestThread</a> 是调度员</strong></p>
+<ul>
+<li>把请求变成 <a class="term term-mono" href="../terms/capture-request.html" data-term="capture-request">CaptureRequest</a></li>
+<li>分配 <a class="term term-mono" href="../terms/frame-number.html" data-term="frame-number">frameNumber</a></li>
+<li>取输出 buffer</li>
+<li>登记 <a class="term term-mono" href="../terms/inflight-request.html" data-term="inflight-request">InFlightRequest</a></li>
+<li>调 HAL 的 <code>processCaptureRequest</code></li>
+</ul>
+</li>
+<li>
+<p><strong>HAL 是执行者</strong></p>
+<ul>
+<li>处理请求</li>
+<li>还 result metadata</li>
+<li>还 output/input buffer</li>
+<li>发 shutter 通知</li>
+</ul>
+</li>
+</ol>
+
+            </section>
+
+            <section class="lesson-section" id="s3" data-toc>
+              <h2>三条流</h2>
+              <div class="table-wrap"><table class="compare-table">
+<thead>
+<tr>
+<th>流</th>
+<th>方向</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>metadata</td>
+<td>请求向下，结果向上</td>
+<td>settings / capture result</td>
+</tr>
+<tr>
+<td>buffer</td>
+<td>空 buffer 向下，填充后的 buffer 向上</td>
+<td>图像数据</td>
+</tr>
+<tr>
+<td>callback</td>
+<td>HAL 向上</td>
+<td><a class="term term-mono" href="../terms/process-capture-result.html" data-term="process-capture-result">processCaptureResult</a> / <a class="term term-mono" href="../terms/shutter-notify.html" data-term="shutter-notify">notify(SHUTTER)</a> / error</td>
+</tr>
+</tbody>
+</table></div>
+<p>关键：<strong>metadata 和 buffer 是两条独立的流，靠 <a class="term term-mono" href="../terms/frame-number.html" data-term="frame-number">frameNumber</a> 对齐。</strong>
+shutter 是同步点：buffer 和 metadata 都可能先到，但通常要等 shutter 到了再一起放行给 App。</p>
+
+            </section>
+
+            <section class="lesson-section" id="s4" data-toc>
+              <h2>两个账本</h2>
+              <ul>
+<li><a class="term term-mono" href="../terms/capture-request.html" data-term="capture-request">CaptureRequest</a>：这次请求长什么样（settings、streams、resultExtras）。</li>
+<li><a class="term term-mono" href="../terms/inflight-request.html" data-term="inflight-request">InFlightRequest</a>：这一帧还欠什么（还差几个 buffer、metadata 到没到、shutter 到没到）。</li>
+</ul>
+
+            </section>
+
+            <section class="lesson-section noncore-section" id="s5" data-toc>
+              <div class="noncore-head">
+                <h2>非核心（先知道有这回事）</h2>
+                <span class="noncore-badge">选读 · 不要求记住</span>
+              </div>
+              <ul>
+<li>HAL 可能是 <a class="term" href="../terms/aidl.html" data-term="aidl">AIDL</a> 或 HIDL；metadata 可能走 FMQ。</li>
+<li>buffer 可能由框架管理，也可能由 HAL 通过 <a class="term term-mono" href="../terms/request-stream-buffers.html" data-term="request-stream-buffers">requestStreamBuffers</a> 主动要。</li>
+<li>这些后面会单独讲，现在不用记。</li>
+</ul>
+
+            </section>
+            
+            <section class="lesson-section keyword-section" id="s-terms">
+              <div class="keyword-head">
+                <h2>本课关键词</h2>
+                <span>点击任意术语，先看定义或进入完整词条</span>
+              </div>
+              <div class="term-chip-list keyword-list">
+                <button type="button" class="term-chip" data-open-term="camera-device-client">CameraDeviceClient</button>
+                <button type="button" class="term-chip" data-open-term="request-id">requestId</button>
+                <button type="button" class="term-chip" data-open-term="camera3-device">Camera3Device</button>
+                <button type="button" class="term-chip" data-open-term="request-thread">RequestThread</button>
+                <button type="button" class="term-chip" data-open-term="capture-request">CaptureRequest</button>
+                <button type="button" class="term-chip" data-open-term="frame-number">frameNumber</button>
+                <button type="button" class="term-chip" data-open-term="inflight-request">InFlightRequest</button>
+                <button type="button" class="term-chip" data-open-term="process-capture-result">processCaptureResult()</button>
+                <button type="button" class="term-chip" data-open-term="shutter-notify">notify(SHUTTER)</button>
+                <button type="button" class="term-chip" data-open-term="aidl">AIDL</button>
+                <button type="button" class="term-chip" data-open-term="request-stream-buffers">requestStreamBuffers()</button>
+                <button type="button" class="term-chip" data-open-term="metadata">metadata</button>
+              </div>
+            </section>
+
+            <section class="lesson-section quiz-cta" id="s-quiz" data-toc>
+              <div class="quiz-cta-main">
+                <div class="quiz-cta-kicker">CHAPTER CHECK · 第 0 课</div>
+                <h2>学完了？用 4 道题检验一下</h2>
+                <p>覆盖本章核心、易错边界；提交后立即看解析，也可以让真实 AI 助教逐题复盘。</p>
+                <div class="quiz-cta-tags">
+                  <span class="cta-tag">本章核心 × 2</span>
+                <span class="cta-tag cta-tag-trap">易错点 × 2</span>
+                </div>
+                <div class="quiz-cta-meta">
+                  <span class="js-last-score">还没有测试记录</span>
+                  <span class="meta-dot">·</span>
+                  <span>约 2 分钟</span>
+                  <span class="meta-dot">·</span>
+                  <span>选项顺序每次打乱</span>
+                </div>
+              </div>
+              <div class="quiz-cta-side">
+                <div class="quiz-cta-ring" aria-hidden="true"><span>4</span><small>题</small></div>
+                <button type="button" class="btn btn-primary btn-lg js-open-quiz">
+                  <span>开始本章测试</span>
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                </button>
+              </div>
+            </section>
+          </article>
+          
+          <nav class="lesson-pager" aria-label="课程导航">
+            <a class="pager-link prev" href="../index.html"><span class="pager-kicker">← 返回</span><span class="pager-title">全部课程目录</span></a>
+            <a class="pager-link next" href="../lessons/01.html"><span class="pager-kicker">下一课 · 第 1 课 →</span><span class="pager-title">会话与流</span></a>
+          </nav>
+
+          <footer class="site-footer">
+            <p>Camera Framework 互动知识库 · 第 0 课《一条 request 的旅程》</p>
+            <p>技术基线：AIDL · metadata FMQ · HAL-managed buffer（<code>bufferId</code>）· 分支 <code>android-17.0.0_r2</code></p>
+          </footer>
+        </main>
+
+        
+        <aside class="rail rail-a" aria-label="本页目录">
+          <div class="rail-sticky">
+            <p class="rail-kicker">本页目录</p>
+            <nav class="toc" aria-label="章节导航">
+              <a class="toc-link" href="#s1">核心结论</a>
+<a class="toc-link" href="#s2">三个关键点</a>
+<a class="toc-link" href="#s3">三条流</a>
+<a class="toc-link" href="#s4">两个账本</a>
+<a class="toc-link" href="#s5">非核心（先知道有这回事）</a>
+<a class="toc-link" href="#s-quiz">本章测试</a>
+            </nav>
+            <div class="toc-progress">
+              <div class="toc-progress-row">
+                <span>阅读进度</span>
+                <span class="js-progress-text">0%</span>
+              </div>
+              <div class="mini-progress"><div class="js-progress-bar"></div></div>
+            </div>
+            <div class="rail-tip">
+              <strong>划词问 AI</strong>
+              <p>选中正文任意一段文字，点击浮出的「问 AI 助教」，让真实模型结合当前课解释。</p>
+            </div>
+          </div>
+        </aside>
+        
+        <aside class="rail rail-c" aria-label="研读面板">
+          <div class="rail-sticky">
+            <div class="study-panel">
+              <div class="panel-head">
+                <span class="panel-title">研读面板</span>
+                <span class="panel-lesson">00</span>
+              </div>
+              <div class="study-progress">
+                <div class="progress-ring js-progress-ring" style="--p:0">
+                  <span class="js-progress-text">0%</span>
+                </div>
+                <div class="study-progress-copy">
+                  <strong>本课阅读进度</strong>
+                  <p>读完再做测试，效果更好</p>
+                </div>
+              </div>
+              <div class="panel-block">
+                <h3>本页目录</h3>
+                <nav class="toc" aria-label="章节导航">
+                  <a class="toc-link" href="#s1">核心结论</a>
+<a class="toc-link" href="#s2">三个关键点</a>
+<a class="toc-link" href="#s3">三条流</a>
+<a class="toc-link" href="#s4">两个账本</a>
+<a class="toc-link" href="#s5">非核心（先知道有这回事）</a>
+<a class="toc-link" href="#s-quiz">本章测试</a>
+                </nav>
+              </div>
+              <div class="panel-block">
+        <h3>关键词 <span>点击查看</span></h3>
+        <div class="term-chip-list">
+          <button type="button" class="term-chip" data-open-term="camera-device-client">CameraDeviceClient</button>
+          <button type="button" class="term-chip" data-open-term="request-id">requestId</button>
+          <button type="button" class="term-chip" data-open-term="camera3-device">Camera3Device</button>
+          <button type="button" class="term-chip" data-open-term="request-thread">RequestThread</button>
+          <button type="button" class="term-chip" data-open-term="capture-request">CaptureRequest</button>
+          <button type="button" class="term-chip" data-open-term="frame-number">frameNumber</button>
+          <button type="button" class="term-chip" data-open-term="inflight-request">InFlightRequest</button>
+          <button type="button" class="term-chip" data-open-term="process-capture-result">processCaptureResult()</button>
+        </div>
+      </div>
+              <div class="side-tip panel-tip">
+                <span class="side-tip-icon">✦</span>
+                <div>
+                  <strong>划词问 AI</strong>
+                  <p>选中正文任意文字，点浮出的「问 AI 助教」，真实模型会结合选中内容回答。</p>
+                </div>
+              </div>
+              <button type="button" class="btn btn-primary side-quiz-btn js-open-quiz">
+                <span>开始本章测试</span>
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </button>
+              <p class="panel-foot js-last-score">还没有测试记录</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+  
+  
+  <button type="button" class="selection-ai-btn" id="selectionAiBtn" aria-label="问 AI 助教">
+    <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
+    <span>问 AI 助教</span>
+  </button>
+
+  <div class="popover-backdrop" id="termBackdrop"></div>
+  <div class="term-popover" id="termPopover" role="dialog" aria-modal="false" aria-labelledby="termPopoverTitle">
+    <div class="popover-grab" aria-hidden="true"></div>
+    <button type="button" class="icon-btn popover-close" id="termPopoverClose" aria-label="关闭术语解释">
+      <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+    </button>
+    <div class="term-pop-cat" id="termPopoverCat"></div>
+    <h3 class="term-pop-title" id="termPopoverTitle"></h3>
+    <p class="term-pop-short" id="termPopoverShort"></p>
+    <ul class="term-pop-points" id="termPopoverPoints"></ul>
+    <div class="term-pop-related-wrap">
+      <span class="term-pop-related-label">相关术语</span>
+      <div class="term-pop-related" id="termPopoverRelated"></div>
+    </div>
+    <div class="term-pop-actions">
+      <a class="btn btn-primary btn-sm" id="termPopoverDetail" href="#">查看完整词条</a>
+      <button type="button" class="btn btn-soft btn-sm" id="termPopoverAsk">问 AI 助教</button>
+    </div>
+  </div>
+  
+  <div class="ai-backdrop" id="aiBackdrop"></div>
+  <aside class="ai-drawer" id="aiDrawer" role="dialog" aria-modal="true" aria-labelledby="aiDrawerTitle" aria-hidden="true">
+    <header class="ai-head">
+      <div class="ai-title">
+        <span class="ai-logo"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg></span>
+        <div class="ai-title-text">
+          <strong id="aiDrawerTitle">AI 助教</strong>
+          <span class="ai-mode-badge">真实模型 · 结合当前课与检索片段</span>
+        </div>
+      </div>
+      <div class="ai-head-actions">
+        <button type="button" class="ai-logout-btn" id="aiLogoutBtn" hidden title="退出 AI 登录">退出 AI</button>
+        <button type="button" class="icon-btn" id="aiClose" aria-label="关闭 AI 助教">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+    </header>
+    <div class="ai-context" id="aiContext"><span class="ctx-dot"></span><span id="aiContextText">AI 助教</span></div>
+    <div class="ai-quote" id="aiQuote" hidden>
+      <div class="ai-quote-label">引用选中内容</div>
+      <p class="ai-quote-text" id="aiQuoteText"></p>
+    </div>
+    <div class="ai-messages" id="aiMessages" aria-live="polite"></div>
+    <div class="ai-suggestions" id="aiSuggestions" aria-label="快捷追问"></div>
+    <form class="ai-form" id="aiForm" autocomplete="off">
+      <input type="text" class="ai-input" id="aiInput" placeholder="继续追问…" aria-label="向 AI 助教提问" maxlength="300">
+      <button type="submit" class="ai-send" id="aiSend" aria-label="发送" disabled>
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+      </button>
+    </form>
+    <div class="ai-auth-gate" id="aiAuthGate" hidden>
+      <div class="ai-auth-card">
+        <span class="ai-auth-icon" aria-hidden="true"><svg class="icon"><use href="#i-spark"></use></svg></span>
+        <strong>使用 AI 助教需要访问口令</strong>
+        <p>课程阅读与章节测试可直接使用；AI 问答需要先输入访问口令，登录状态会保存在当前浏览器。</p>
+        <form class="ai-auth-form" id="aiAuthForm" autocomplete="off">
+          <input type="password" class="ai-auth-input" id="aiAuthInput" name="passcode" placeholder="请输入访问口令" aria-label="访问口令" autocomplete="current-password" maxlength="256" required>
+          <div class="ai-auth-error" id="aiAuthError" role="alert" hidden></div>
+          <button type="submit" class="btn btn-primary ai-auth-submit" id="aiAuthSubmit">解锁 AI 助教</button>
+          <button type="button" class="btn btn-ghost btn-sm ai-auth-cancel" id="aiAuthCancel">暂不使用</button>
+        </form>
+      </div>
+    </div>
+    <p class="ai-footnote">回答由后端调用 OpenCode Go 模型并结合检索到的课程片段生成；请以课程正文与源码为准。</p>
+  </aside>
+
+  <div class="modal-backdrop" id="quizBackdrop"></div>
+  <section class="quiz-modal" id="quizModal" role="dialog" aria-modal="true" aria-labelledby="quizTitle" aria-hidden="true">
+    <header class="quiz-head">
+      <div class="quiz-head-main">
+        <div class="quiz-head-title" id="quizTitle">章节测试</div>
+        <div class="quiz-head-sub" id="quizHeadSub">单选 + 判断 · 提交后立即看解析</div>
+      </div>
+      <div class="quiz-head-right">
+        <span class="quiz-progress-label" id="quizProgressLabel">1 / 4</span>
+        <button type="button" class="icon-btn" id="quizClose" aria-label="关闭章节测试">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="quiz-progress-track" id="quizProgressTrack"><div class="quiz-progress-fill" id="quizProgressFill"></div></div>
+    </header>
+    <div class="quiz-body" id="quizBody"></div>
+  </section>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="../assets/glossary.js"></script>
+  <script src="../assets/course.js"></script>
+  <script>window.CFW_PAGE = {"page":"lesson","lessonId":"00","lessonLabel":"第 0 课","lessonTitle":"一条 request 的旅程","duration":5,"quiz":{"questions":[{"id":"q1","type":"judge","tag":"core","priorQuote":null,"prompt":"判断：metadata 和 buffer 虽然在请求方向和结果方向上各自流转，但最终都靠同一个 \u003ccode>frameNumber\u003c/code> 对齐到同一帧。","options":["对","错"],"answer":0,"explanation":"框架为每帧分配 \u003ccode>frameNumber\u003c/code>，HAL 的 \u003ccode>processCaptureResult\u003c/code> 和 \u003ccode>notify(SHUTTER)\u003c/code> 都围绕它回传对应帧的结果信息。\u003ccode>Camera3Device\u003c/code> 用它在 \u003ccode>InFlightRequest\u003c/code> 账本里把 metadata、buffer 和 shutter 对齐，而不是靠 App 的 \u003ccode>requestId\u003c/code> 在 HAL 侧对账。"},{"id":"q2","type":"single","tag":"core","priorQuote":null,"prompt":"一条 request 从 App 到 HAL 的主链路里，下列哪项职责划分最准确？","options":["\u003ccode>CameraDeviceClient\u003c/code> 只做权限校验和结果回传；\u003ccode>Camera3Device\u003c/code> 负责翻译 Surface、创建流对象，并在出队时把空 buffer 交给 HAL，同时登记在途账本。","\u003ccode>CameraDeviceClient\u003c/code> 为每帧分配 \u003ccode>frameNumber\u003c/code> 并从 Surface dequeue buffer；\u003ccode>Camera3Device\u003c/code> 只负责把 settings 写进 FMQ，不接触 buffer。","\u003ccode>CameraDeviceClient\u003c/code> 翻译 Surface、补 \u003ccode>requestId\u003c/code>；\u003ccode>Camera3Device\u003c/code>/\u003ccode>RequestThread\u003c/code> 分配 \u003ccode>frameNumber\u003c/code>、取 buffer、记账，HAL 执行回传。","HAL 负责从 App 的 Surface 取空 buffer 并分配 \u003ccode>frameNumber\u003c/code>；\u003ccode>Camera3Device\u003c/code> 只负责把填充后的 metadata 和 buffer 送回 App。"],"answer":2,"explanation":"\u003ccode>CameraDeviceClient\u003c/code> 是翻译官：把 Surface 查成 streamId/surfaceId，补上 requestId 与输出流信息后交给 \u003ccode>Camera3Device\u003c/code>。\u003ccode>Camera3Device\u003c/code> 的 \u003ccode>RequestThread\u003c/code> 负责分配 \u003ccode>frameNumber\u003c/code>、取输出 buffer、登记 \u003ccode>InFlightRequest\u003c/code> 并调用 HAL；HAL 只是执行请求、回传 metadata/buffer 和 shutter。其余选项把分配 frameNumber、dequeue buffer 或写 request FMQ 的职责错放到了别的角色上。"},{"id":"q3","type":"single","tag":"trap","priorQuote":null,"prompt":"HAL 先通过 \u003ccode>processCaptureResult\u003c/code> 还回了某帧的 metadata 和 buffer，但 \u003ccode>notify(SHUTTER)\u003c/code> 还没到。按本课主线，框架通常会怎么做？","options":["先把它们暂存在该帧的 \u003ccode>InFlightRequest\u003c/code> 里，等 shutter 到达后再一起放行给 App 和 Surface 消费者。","立刻把 buffer 还给 Surface、把 metadata 回调给 App，因为这两样已经齐了，shutter 只是附带信息。","丢弃这一帧并等 HAL 重新发送一次完整的 \u003ccode>processCaptureResult\u003c/code>，否则无法保证顺序。","让 HAL 在下一次 \u003ccode>processCaptureResult\u003c/code> 的 metadata 里补写 shutterTime，否则这帧永远无法移除。"],"answer":0,"explanation":"shutter 是同步点：buffer 和 metadata 可能先到，框架分别放进 \u003ccode>pendingOutputBuffers\u003c/code> 和 \u003ccode>pendingMetadata\u003c/code> 暂存。\u003ccode>notify(SHUTTER)\u003c/code> 到达后才触发 \u003ccode>onCaptureStarted\u003c/code>、下发结果并归还 buffer，完成条件还要求所有 buffer、最终 metadata 和 shutter 都齐（失败请求除外）。shutterTime 本来就由 \u003ccode>notify(SHUTTER)\u003c/code> 提供，不需要 HAL 在 \u003ccode>processCaptureResult\u003c/code> 里补发，也不会丢弃这一帧。"},{"id":"q4","type":"single","tag":"trap","priorQuote":null,"prompt":"关于框架里的两份账本 \u003ccode>CaptureRequest\u003c/code> 和 \u003ccode>InFlightRequest\u003c/code>，下列哪句最准确？","options":["\u003ccode>CaptureRequest\u003c/code> 记录这一帧还欠几个 buffer、metadata/shutter 到没到；\u003ccode>InFlightRequest\u003c/code> 保存原始 settings 和输出流配置。","\u003ccode>CaptureRequest\u003c/code> 描述这次请求本身（settings、输出流、\u003ccode>resultExtras\u003c/code> 等）；\u003ccode>InFlightRequest\u003c/code> 记录某一帧的完成进度和已回传的暂存内容。","两者只是同一个对象在不同线程里的叫法，分别由 \u003ccode>CameraDeviceClient\u003c/code> 和 \u003ccode>Camera3Device\u003c/code> 持有引用。","\u003ccode>InFlightRequest\u003c/code> 在 App 提交时创建并持有 App 的 Surface；\u003ccode>CaptureRequest\u003c/code> 只在 HAL 返回结果后才创建用于分发。"],"answer":1,"explanation":"\u003ccode>CaptureRequest\u003c/code> 是请求的描述/模板，打包 settings、输出流、输入流、resultExtras 等；\u003ccode>InFlightRequest\u003c/code> 是交给 HAL 后按帧记的账本，维护 numBuffersLeft、metadata/shutter 状态以及 pendingMetadata/pendingOutputBuffers 等。\u003ccode>InFlightRequest\u003c/code> 不是在 App 提交时创建，也不是与 \u003ccode>CaptureRequest\u003c/code> 同一个对象，两者在 \u003ccode>prepareHalRequests()\u003c/code> 登记时才关联起来。"}]},"tags":{"core":{"label":"本章核心","className":"tag-core"},"prior":{"label":"你之前的提问","className":"tag-prior"},"trap":{"label":"易错点","className":"tag-trap"}}};</script>
+  <script src="../assets/common.js"></script>
+  <script src="../assets/lesson.js"></script>
+</body>
+</html>

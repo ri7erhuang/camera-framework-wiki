@@ -1,0 +1,838 @@
+{
+  "10": {
+    "questions": [
+      {
+        "id": "q1",
+        "type": "single",
+        "tag": "prior",
+        "priorQuote": "你之前问过：<code>ANDROID_REQUEST_OUTPUT_STREAMS</code> 是什么？为什么 metadata 里还要有它？",
+        "prompt": "App 调用 <code>submitRequestList()</code> 时已经传了输出 Surface 列表，为什么 <code>CameraDeviceClient</code> 还要把 <code>ANDROID_REQUEST_OUTPUT_STREAMS</code> 写进 metadata？",
+        "options": [
+          "因为 Surface 列表只给 App 自己看，HAL 需要从 metadata 里读取每个 Surface 的物理分辨率、像素格式和旋转角度才能输出图像",
+          "因为 Camera3Device 不保存 SurfaceMap，只能靠 metadata 里的流编号在每帧重新建立 Camera3OutputStream 和对应的 BufferQueue",
+          "因为它是给 Camera3Device 的内部施工单：客户端把 Surface 翻成 streamId 写入，Camera3Device 建好输出流列表后立刻 erase，HAL 看不到它",
+          "因为 ANDROID_REQUEST_OUTPUT_STREAMS 用来给每次提交分配新的 requestId 和 burstId，App 靠它和结果里的 requestId 一一对齐"
+        ],
+        "answer": 2,
+        "explanation": "App 传的是 Surface，CameraDeviceClient 先在 <code>mStreamMap</code> 里查出 <code>{streamId, surfaceId}</code>，生成 <code>SurfaceMap</code>（streamId → surfaceId 列表）和 <code>outputStreamIds</code>（streamId 列表），并把 <code>outputStreamIds</code> 写进 <code>ANDROID_REQUEST_OUTPUT_STREAMS</code>。随后 <code>Camera3Device::createCaptureRequest()</code> 读它来设置 <code>CaptureRequest::mOutputStreams</code> / <code>mOutputSurfaces</code>，然后把这个 tag <code>erase</code> 掉；HAL 最终只看到 settings 和实际的 output buffer，看不到这个 tag，也不从它读取 surfaceId。分辨率在流配置阶段确定，requestId 另由客户端计数分配。"
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "按第 10 课总结的编号体系，下面哪组“编号：分配者与用途”整体正确？",
+        "options": [
+          "<code>requestId</code>：客户端分配、App 可见；<code>frameNumber</code>：<code>RequestThread</code> 分配；<code>bufferId</code>：<code>BufferRecords</code> 登记",
+          "<code>requestId</code>：<code>RequestThread</code> 逐帧分配；<code>frameNumber</code>：由 HAL 回传、App 可见；<code>bufferId</code>：由客户端登记",
+          "<code>requestId</code>：HAL 分配并回传；<code>frameNumber</code>：客户端逐帧分配、App 可见；<code>bufferId</code>：<code>RequestThread</code> 登记",
+          "<code>requestId</code>：<code>BufferRecords</code> 登记；<code>frameNumber</code>：客户端分配、账本 key；<code>bufferId</code>：<code>RequestThread</code> 逐帧分配"
+        ],
+        "answer": 0,
+        "explanation": "<code>requestId</code> 由 <code>CameraDeviceClient</code> 分配，是 App 可见的请求身份；<code>frameNumber</code> 由 <code>RequestThread</code> 在请求出队时逐帧分配，是 <code>mInFlightMap</code> 的 key；<code>bufferId</code> 由 <code>BufferRecords</code> 登记，用来找回 HAL-managed buffer 的 handle。HAL 只原样回传 <code>frameNumber</code>，并不负责分配这些编号。"
+      },
+      {
+        "id": "q3",
+        "type": "judge",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "repeating 每轮复用的是同一个 <code>CaptureRequest</code>，所以同一个 repeating 请求的各帧在 <code>InFlightRequest</code> 账本里也共用同一条记录。",
+        "options": [
+          "对",
+          "错"
+        ],
+        "answer": 1,
+        "explanation": "复用的只是 <code>CaptureRequest</code> 这个模板对象；<code>RequestThread</code> 每轮出队都会分配新的 <code>frameNumber</code>，并单独 <code>registerInFlight()</code> 一条 <code>InFlightRequest</code>。账本按值保存每帧的 <code>resultExtras</code> 副本，否则旧帧的 <code>frameNumber</code> 会被下一轮改写。"
+      },
+      {
+        "id": "q4",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "回顾从 App 到 HAL 再回到 App 的完整主线（AIDL + FMQ + HAL-managed），下面哪一步顺序正确？",
+        "options": [
+          "请求阶段框架为 HAL-managed 流提前 <code>getBuffer()</code> 填好 buffer；HAL 在 <code>processCaptureRequest()</code> 里直接使用，结果按 <code>bufferId</code> 归还",
+          "请求阶段只给空位；HAL 用 <code>requestStreamBuffers()</code> 领 buffer；结果 metadata 和 output buffer 都先写进 <code>mResultQueue</code>，再经 <code>FrameProcessorBase</code> 回到 App",
+          "请求阶段只给空位；HAL 用 <code>requestStreamBuffers()</code> 领 buffer；结果按 <code>requestId</code> 查 <code>InFlightRequest</code>、按 <code>frameNumber</code> 找回 handle，metadata 与 buffer 分两条通道回 App",
+          "请求阶段只给空位；HAL 用 <code>requestStreamBuffers()</code> 领 buffer；结果按 <code>frameNumber</code> 查 <code>InFlightRequest</code>、按 <code>bufferId</code> 找回 handle，metadata 与 buffer 分两条通道回 App"
+        ],
+        "answer": 3,
+        "explanation": "HAL-managed 流在请求阶段只填 <code>buffer = nullptr</code> 的空位，buffer 由 HAL 之后主动 <code>requestStreamBuffers()</code> 领取。结果回来时，<code>frameNumber</code> 用于在 <code>mInFlightMap</code> 找 <code>InFlightRequest</code>，<code>bufferId</code> 用于在 <code>BufferRecords</code> 找 handle；metadata 走 <code>mResultQueue</code> 和 <code>FrameProcessorBase</code>，buffer 走 <code>returnBuffer()</code> 和 <code>Surface::queueBuffer()</code>，两条通道独立。"
+      }
+    ]
+  },
+  "00": {
+    "questions": [
+      {
+        "id": "q1",
+        "type": "judge",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "判断：metadata 和 buffer 虽然在请求方向和结果方向上各自流转，但最终都靠同一个 <code>frameNumber</code> 对齐到同一帧。",
+        "options": [
+          "对",
+          "错"
+        ],
+        "answer": 0,
+        "explanation": "框架为每帧分配 <code>frameNumber</code>，HAL 的 <code>processCaptureResult</code> 和 <code>notify(SHUTTER)</code> 都围绕它回传对应帧的结果信息。<code>Camera3Device</code> 用它在 <code>InFlightRequest</code> 账本里把 metadata、buffer 和 shutter 对齐，而不是靠 App 的 <code>requestId</code> 在 HAL 侧对账。"
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "一条 request 从 App 到 HAL 的主链路里，下列哪项职责划分最准确？",
+        "options": [
+          "<code>CameraDeviceClient</code> 只做权限校验和结果回传；<code>Camera3Device</code> 负责翻译 Surface、创建流对象，并在出队时把空 buffer 交给 HAL，同时登记在途账本。",
+          "<code>CameraDeviceClient</code> 为每帧分配 <code>frameNumber</code> 并从 Surface dequeue buffer；<code>Camera3Device</code> 只负责把 settings 写进 FMQ，不接触 buffer。",
+          "<code>CameraDeviceClient</code> 翻译 Surface、补 <code>requestId</code>；<code>Camera3Device</code>/<code>RequestThread</code> 分配 <code>frameNumber</code>、取 buffer、记账，HAL 执行回传。",
+          "HAL 负责从 App 的 Surface 取空 buffer 并分配 <code>frameNumber</code>；<code>Camera3Device</code> 只负责把填充后的 metadata 和 buffer 送回 App。"
+        ],
+        "answer": 2,
+        "explanation": "<code>CameraDeviceClient</code> 是翻译官：把 Surface 查成 streamId/surfaceId，补上 requestId 与输出流信息后交给 <code>Camera3Device</code>。<code>Camera3Device</code> 的 <code>RequestThread</code> 负责分配 <code>frameNumber</code>、取输出 buffer、登记 <code>InFlightRequest</code> 并调用 HAL；HAL 只是执行请求、回传 metadata/buffer 和 shutter。其余选项把分配 frameNumber、dequeue buffer 或写 request FMQ 的职责错放到了别的角色上。"
+      },
+      {
+        "id": "q3",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "HAL 先通过 <code>processCaptureResult</code> 还回了某帧的 metadata 和 buffer，但 <code>notify(SHUTTER)</code> 还没到。按本课主线，框架通常会怎么做？",
+        "options": [
+          "先把它们暂存在该帧的 <code>InFlightRequest</code> 里，等 shutter 到达后再一起放行给 App 和 Surface 消费者。",
+          "立刻把 buffer 还给 Surface、把 metadata 回调给 App，因为这两样已经齐了，shutter 只是附带信息。",
+          "丢弃这一帧并等 HAL 重新发送一次完整的 <code>processCaptureResult</code>，否则无法保证顺序。",
+          "让 HAL 在下一次 <code>processCaptureResult</code> 的 metadata 里补写 shutterTime，否则这帧永远无法移除。"
+        ],
+        "answer": 0,
+        "explanation": "shutter 是同步点：buffer 和 metadata 可能先到，框架分别放进 <code>pendingOutputBuffers</code> 和 <code>pendingMetadata</code> 暂存。<code>notify(SHUTTER)</code> 到达后才触发 <code>onCaptureStarted</code>、下发结果并归还 buffer，完成条件还要求所有 buffer、最终 metadata 和 shutter 都齐（失败请求除外）。shutterTime 本来就由 <code>notify(SHUTTER)</code> 提供，不需要 HAL 在 <code>processCaptureResult</code> 里补发，也不会丢弃这一帧。"
+      },
+      {
+        "id": "q4",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "关于框架里的两份账本 <code>CaptureRequest</code> 和 <code>InFlightRequest</code>，下列哪句最准确？",
+        "options": [
+          "<code>CaptureRequest</code> 记录这一帧还欠几个 buffer、metadata/shutter 到没到；<code>InFlightRequest</code> 保存原始 settings 和输出流配置。",
+          "<code>CaptureRequest</code> 描述这次请求本身（settings、输出流、<code>resultExtras</code> 等）；<code>InFlightRequest</code> 记录某一帧的完成进度和已回传的暂存内容。",
+          "两者只是同一个对象在不同线程里的叫法，分别由 <code>CameraDeviceClient</code> 和 <code>Camera3Device</code> 持有引用。",
+          "<code>InFlightRequest</code> 在 App 提交时创建并持有 App 的 Surface；<code>CaptureRequest</code> 只在 HAL 返回结果后才创建用于分发。"
+        ],
+        "answer": 1,
+        "explanation": "<code>CaptureRequest</code> 是请求的描述/模板，打包 settings、输出流、输入流、resultExtras 等；<code>InFlightRequest</code> 是交给 HAL 后按帧记的账本，维护 numBuffersLeft、metadata/shutter 状态以及 pendingMetadata/pendingOutputBuffers 等。<code>InFlightRequest</code> 不是在 App 提交时创建，也不是与 <code>CaptureRequest</code> 同一个对象，两者在 <code>prepareHalRequests()</code> 登记时才关联起来。"
+      }
+    ]
+  },
+  "01": {
+    "questions": [
+      {
+        "id": "q1",
+        "type": "judge",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "判断：<code>createStream()</code> 返回 <code>streamId</code> 时只是框架侧建好流对象并记表；真正调用 HAL 的 <code>configureStreams</code> 并拿到 <code>HalStream[]</code> 是在 <code>endConfigure</code> 阶段。",
+        "options": [
+          "对",
+          "错"
+        ],
+        "answer": 0,
+        "explanation": "<code>createStream</code> 阶段框架创建 <code>Camera3OutputStream</code> 等对象并记录映射，此时还没有把流配置交给 HAL。<code>endConfigure</code> 会走到 <code>Camera3Device::configureStreamsLocked()</code>，组装流配置后调用 AIDL 的 <code>ICameraDeviceSession.configureStreams</code>，再把 HAL 返回的 <code>HalStream[]</code> 字段写回。"
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "关于 <code>mStreamMap</code> 和 <code>SurfaceMap</code>，下列哪句最准确？",
+        "options": [
+          "<code>mStreamMap</code> 的 key 是 <code>requestId</code>，用来按请求编号找输出流；<code>SurfaceMap</code> 的 key 是 <code>surfaceId</code>，两者都只在结果分发阶段使用，提交时不会读取。",
+          "<code>mStreamMap</code> 保存 <code>streamId</code> → [<code>surfaceId</code>...]；<code>SurfaceMap</code> 的 key 是 <code>requestId</code>，在提交请求时用来区分不同批次和客户端，并在结果分发时过滤。",
+          "<code>mStreamMap</code> 是 <code>SurfaceKey</code> → {<code>streamId</code>, <code>surfaceId</code>}；<code>SurfaceMap</code> 在提交请求时用，结构是 <code>streamId</code> → [<code>surfaceId</code>...]。",
+          "两者都由 HAL 在 <code>configureStreams</code> 返回并保存在框架里，用来记录每个 Surface 的 buffer 地址、尺寸和格式，和客户端提交请求时的查表逻辑无关。"
+        ],
+        "answer": 2,
+        "explanation": "<code>mStreamMap</code> 是 <code>CameraDeviceClient</code> 创建流时记下的 <code>SurfaceKey → {streamId, surfaceId}</code> 查找表，提交请求时用 Surface 查它。<code>SurfaceMap</code> 则是提交阶段生成的 <code>streamId → [surfaceId...]</code> 结构，交给 <code>Camera3Device</code> 按流组织输出 target；两者都不是用 requestId 做 key，也不保存 buffer 地址。"
+      },
+      {
+        "id": "q3",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "某条输出流在 <code>configureStreams</code> 时被 HAL 标记为 <code>enableHalBufferManager = true</code>。之后提交普通 capture request 时，这条流在 HAL 请求里的 output buffer 是什么形态？",
+        "options": [
+          "是空位：<code>buffer = nullptr</code>（<code>bufferId = 0</code>）；HAL 之后通过 <code>requestStreamBuffers</code> 主动要，再用 <code>bufferId</code> 归还。",
+          "框架已经提前从 BufferQueue dequeue 好一个真实 handle，并填进请求的 output buffer；HAL 用完只需原样返回同一个 handle。",
+          "请求里会带一个可读写的 <code>streamId</code> 指向 App Surface，HAL 直接按这个编号向 Surface 申请空闲 buffer，并等待 dequeue 完成。",
+          "HAL 必须在 <code>configureStreams</code> 返回前一次性把这条流所有 buffer 的 handle 取走并自行管理，后续请求里不再出现空位。"
+        ],
+        "answer": 0,
+        "explanation": "这条流会被纳入 HAL buffer-managed 集合（由 <code>HalStream.enableHalBufferManager</code> 或 session 级开关决定）。提交请求时框架不提前 dequeue，而是把该流位置留成 <code>buffer = nullptr</code>、<code>bufferId = 0</code>；HAL 需要时调 <code>requestStreamBuffers()</code> 申请，框架分配并返回 <code>bufferId</code>，结果里 HAL 用 <code>bufferId</code> 归还对应 handle。"
+      },
+      {
+        "id": "q4",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "关于 shared stream 和 <code>maxBuffers</code>，下列哪句最准确？",
+        "options": [
+          "shared stream 中每个 Surface 各占一个独立 <code>streamId</code>；<code>maxBuffers</code> 只限制 <code>configureStreams</code> 一次能传入的参数个数和尺寸。",
+          "shared stream 是一条 stream 对多个 Surface，由 <code>StreamSplitter</code> 分发；<code>HalStream</code> 的 <code>maxBuffers</code> 限制尚未归还的 buffer 数。",
+          "shared stream 的多个 Surface 共用一个 <code>surfaceId</code>；<code>maxBuffers</code> 表示 HAL 能同时处理的 request 总数和 batch 上限，不是 buffer 数。",
+          "每条流严格只能有一个 Surface，所以 shared stream 只适用于输入流；<code>maxBuffers</code> 由框架固定为 1，HAL 不能在 <code>configureStreams</code> 里调整。"
+        ],
+        "answer": 1,
+        "explanation": "shared stream 允许一条 HAL stream 对应多个 Surface，各自有独立的 <code>surfaceId</code>，由 <code>StreamSplitter</code> 把同一帧分发给多个消费者。<code>HalStream</code> 的 <code>maxBuffers</code> 约束的是同时 outstanding、尚未归还的 buffer 数，<code>requestStreamBuffers()</code> 请求 buffer 时会检查它，而不是限制 request 总数或固定为 1。"
+      }
+    ]
+  },
+  "02a": {
+    "questions": [
+      {
+        "id": "q1",
+        "type": "judge",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "判断：对 CameraService 来说，<code>capture()</code>、<code>captureBurst()</code>、<code>setRepeatingRequest()</code>、<code>setRepeatingBurst()</code> 的差别最终收敛为两个维度：request list 大小（1 个还是 N 个）和 <code>streaming</code> 的 true/false。",
+        "options": [
+          "对",
+          "错"
+        ],
+        "answer": 0,
+        "explanation": "四个入口最终都走 <code>submitRequestList</code>，list 大小对应单请求或 burst，<code>streaming</code> 对应一次性还是 repeating。<code>streaming=false</code> 进 <code>mRequestQueue</code> 发完即停，<code>streaming=true</code> 进 <code>mRepeatingRequests</code> 由框架循环提交。"
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "App 调用 <code>captureBurst()</code> 传入 3 个 request，进入 CameraService 后下列哪句最准确？",
+        "options": [
+          "它们会进入 <code>mRepeatingRequests</code>，由框架每轮重新入队并循环提交、持续分配新 <code>frameNumber</code>，直到 App 主动停止或重设 repeating，因此属于循环连拍。",
+          "3 个 request 会被合并成一个 <code>CaptureRequest</code>，只分配 1 个 <code>frameNumber</code>，作为一整批通过一次 <code>processCaptureRequest</code> 交给 HAL，只回调一次。",
+          "框架只保留第一个 request，其余两个仅用于覆盖本次 burst 的 metadata，最终只会产出一帧结果和一个 buffer，后两帧被丢弃且不再分配 <code>frameNumber</code>。",
+          "3 个 request 各自生成 <code>CaptureRequest</code> 并递增 <code>burstId</code>，按顺序进入 <code>mRequestQueue</code>；<code>RequestThread</code> 逐个取出并分配 <code>frameNumber</code>。"
+        ],
+        "answer": 3,
+        "explanation": "<code>captureBurst</code> 以 <code>streaming=false</code> 提交整个 list，为每项生成一个 <code>CaptureRequest</code>，并用递增的 <code>burstId</code> 区分同一批内的帧，然后一次性进入 <code>mRequestQueue</code>。出队时 <code>RequestThread</code> 逐帧分配新的 <code>frameNumber</code>，发完就停，不会进入 <code>mRepeatingRequests</code>；它也不是 HFR 那种合并成一次 batch 提交。"
+      },
+      {
+        "id": "q3",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "一直运行中的 <code>setRepeatingBurst</code> 传入了 3 个 request。关于它在 <code>RequestThread</code> 里的循环方式，下列哪句最准确？",
+        "options": [
+          "框架一次性把 3 个 request 交给 HAL，由 HAL 自己循环这 3 个 request；框架只负责转发各轮结果回调，后续不再重新入队或参与循环调度。",
+          "仅当 <code>mRequestQueue</code> 为空时展开一次 repeating：第一项作为当前请求，其余项按顺序插入队列，取完后再展开下一轮继续循环。",
+          "首轮之后框架只重复提交 list 中第一个 request，其余两个在首轮配置完成后就被永久移除，不再参与后续任何循环，直到 App 重设。",
+          "3 个 request 进入 <code>mRequestQueue</code> 后只发一轮就停止，repeating 需要 App 再次调用 API 或重设 repeating 才会继续循环。"
+        ],
+        "answer": 1,
+        "explanation": "<code>RequestThread::waitForNextRequestLocked()</code> 只在 <code>mRequestQueue</code> 为空且 <code>mRepeatingRequests</code> 非空时展开一次：取 repeating list 第一项作为当前请求，把剩余项按顺序插入 <code>mRequestQueue</code>。之后逐帧从队列取，取完后再展开下一轮，所以 3 个 request 都会持续参与循环，且由框架重新入队驱动，不是 HAL 自己循环，也不是只发一轮。"
+      },
+      {
+        "id": "q4",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "App 想一次性连拍 5 张，每帧都要独立结果和回调，发完即停、不循环。下列哪组参数特征最符合？",
+        "options": [
+          "<code>captureBurst()</code> 对应 <code>submitRequestList</code>，<code>streaming=false</code>，整个 list 进入 <code>mRequestQueue</code>，发完即停。",
+          "<code>setRepeatingBurst()</code> 对应 <code>submitRequestList</code>，<code>streaming=false</code>，整个 list 一次性进入 <code>mRequestQueue</code> 后清空。",
+          "<code>capture()</code> 对应 <code>submitRequestList</code>，<code>streaming=true</code>，单个请求进入 <code>mRepeatingRequests</code> 并自动循环。",
+          "<code>setRepeatingRequest()</code> 对应 <code>submitRequestList</code>，<code>streaming=false</code>，列表大小为 1 并进入 <code>mRequestQueue</code>。"
+        ],
+        "answer": 0,
+        "explanation": "一次性连拍是 <code>captureBurst()</code> 的行为：list 大小 N、<code>streaming=false</code>，整个 list 进 <code>mRequestQueue</code>，由 <code>RequestThread</code> 按顺序取完就停。<code>setRepeatingBurst()</code> 虽然也是 list，但 <code>streaming=true</code> 会进 <code>mRepeatingRequests</code> 循环；<code>capture()</code> 是单请求且 <code>streaming=false</code>，<code>setRepeatingRequest()</code> 是单请求且 <code>streaming=true</code>。"
+      }
+    ]
+  },
+  "02b": {
+    "questions": [
+      {
+        "id": "q1",
+        "type": "judge",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "判断：ZSL 是一种独立的 service 请求类型，需要 App 先配置 input stream、把已拍好的图像放进 input Surface，然后走 reprocess 路径提交。",
+        "options": [
+          "对",
+          "错"
+        ],
+        "answer": 1,
+        "explanation": "ZSL 不是独立请求类型，而是普通 <code>capture()</code> 请求加上 <code>CONTROL_ENABLE_ZSL=true</code> 等 settings；HAL 可能从内部 ZSL ring buffer 里挑一帧已经曝光的图像。需要 App 配置 input stream、把图像放进 input Surface 的是 reprocess 路径，ZSL 的 buffer 仍走普通 output stream。"
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "App 已经配置好 input stream，想循环地对输入图像做 reprocess。下列哪句最准确？",
+        "options": [
+          "reprocess 不能 repeating（<code>streaming=false</code>），只能一次性提交；框架从 input stream 取 buffer，由 <code>prepareHalRequests()</code> 填入 HAL 请求。",
+          "可以用 <code>setRepeatingBurst()</code> 循环处理，只要把 batch size 设为 1，框架就会每轮重新从 input stream 取一张新图并交给 HAL 处理，效果和一次性提交完全一样，无需重建请求。",
+          "必须改成 ZSL 请求才能循环，因为 ZSL 的输入 buffer 就是 App 放进 input Surface 的那张图，框架会在每一轮自动重新读取它并交给 HAL 处理，从而省去每轮重新创建请求对象的开销。",
+          "可以 repeating，但每次循环前都要重新调用 <code>createReprocessCaptureRequest()</code> 生成新的 request 对象并重新配置 metadata 后再提交，否则同一请求不能复用。"
+        ],
+        "answer": 0,
+        "explanation": "<code>CameraDeviceClient</code> 对 reprocess 会校验已配置 input stream、不是 streaming（且只允许单物理相机），因此不能 repeating，通常用 <code>createReprocessCaptureRequest()</code> 加一次性 <code>capture()</code> 提交。<code>RequestThread</code> 从 input stream 取一个输入 buffer，<code>prepareHalRequests()</code> 把它填进 HAL 请求的 <code>input_buffer</code>；HAL 在 <code>processCaptureResult</code> 里带回后，框架通过 <code>returnInputBuffer()</code> 还给 input stream。"
+      },
+      {
+        "id": "q3",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "reprocess request 在 <code>CameraDeviceClient</code> 写入 <code>ANDROID_REQUEST_INPUT_STREAMS</code> 后，<code>Camera3Device::createCaptureRequest()</code> 对它做了什么？",
+        "options": [
+          "直接保留在 settings 里原样发给 HAL，让 HAL 根据这个 tag 自己去 input stream 取输入 buffer 并填进请求，框架只在结果阶段检查一次。",
+          "把它改写成 <code>ANDROID_REQUEST_OUTPUT_STREAMS</code>，因为输入流在 HAL 侧和输出流走同一条处理路径，可以共用这个 tag，框架不用单独维护输入流。",
+          "读出该 tag 设置 <code>CaptureRequest::mInputStream</code>，随后从 metadata 里 <code>erase</code> 掉；HAL 最终看到的是实际 <code>input_buffer</code>。",
+          "只在 App 层校验时使用一次，随后交给 <code>CameraDeviceClient</code> 一直保留到结果阶段，用来按原 tag 还原这次请求的 input stream 和 metadata。"
+        ],
+        "answer": 2,
+        "explanation": "<code>ANDROID_REQUEST_INPUT_STREAMS</code> 和 <code>OUTPUT_STREAMS</code> 一样是给框架内部的施工单，不是给 HAL 的字段。<code>Camera3Device::createCaptureRequest()</code> 读出它来设置 <code>CaptureRequest::mInputStream</code>，随后 <code>erase</code> 掉该 tag；真正发往 HAL 的是 <code>RequestThread</code> 取出的输入 buffer 指针。"
+      },
+      {
+        "id": "q4",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "关于 ZSL 请求本身及其结果，下列哪句最准确？",
+        "options": [
+          "ZSL 必须配置 input stream，由 App 把已拍好的图像放进 input Surface，再让 HAL 从队列中按顺序挑帧并复制到 output stream 的 buffer。",
+          "ZSL 不是独立请求类型，只是普通请求加上 <code>CONTROL_ENABLE_ZSL=true</code> 等 settings；HAL 从内部队列挑帧，buffer 仍走 output stream。",
+          "ZSL 请求既不能使用 repeating，也不能用于 still capture，只适合在普通预览流上连续运行，由 HAL 自动把结果帧插入到普通视频帧之间并保证顺序一致。",
+          "ZSL 帧不需要框架做任何顺序检查，因为 HAL 返回的 <code>frameNumber</code> 严格等于当前请求编号，不会挑到更早曝光的旧帧或丢帧，也不会有 shutter 乱序。"
+        ],
+        "answer": 1,
+        "explanation": "ZSL 的语义由 metadata 表达：<code>ANDROID_CONTROL_ENABLE_ZSL=true</code> 且通常是 <code>CAPTURE_INTENT=STILL_CAPTURE</code>，<code>prepareHalRequests()</code> 读到后会记录 <code>stillCapture</code>/<code>zslCapture</code>。HAL 可能从内部 ZSL ring buffer 挑一帧已曝光图像，而输出 buffer 仍走普通 output stream，不需要 App 提供输入 buffer；它理论上也可用 repeating（虽然 still capture 通常一次性），框架还会用独立的 result/shutter 顺序计数器检查 ZSL 帧。"
+      }
+    ]
+  },
+  "02c": {
+    "questions": [
+      {
+        "id": "q1",
+        "type": "judge",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "判断：HFR 下 App 需要根据帧率自己把 batch size 填进每个 request；普通 session 里框架也会用同样方式成批提交。",
+        "options": [
+          "对",
+          "错"
+        ],
+        "answer": 1,
+        "explanation": "App 不直接设置 batch size；<code>Camera3Device</code> 在 constrained high speed 配置下调用 <code>applyMaxBatchSizeLocked()</code>，根据 HAL 的 <code>AVAILABLE_HIGH_SPEED_VIDEO_CONFIGURATIONS</code> 和请求的 <code>AE_TARGET_FPS_RANGE</code> 算出 batch size，并写到 video stream 与 batch 内第一个 request 的 <code>mBatchSize</code>。普通 session 的 <code>mBatchSize</code> 固定为 1，不会像 HFR 那样一次凑一批提交。"
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "HFR 一个 batch 有 8 帧。关于 App 收到的回调和 buffer 返回，下列哪句最准确？",
+        "options": [
+          "App 收到 8 次 <code>onResultReceived</code> 和 8 次 <code>onCaptureStarted</code>，每帧都会单独回调；但只有最后一帧的 buffer 会返回 Surface 消费者，前面帧完全不返回。",
+          "App 收到 0 次回调，因为 HFR 要尽量减少 callback 压力；8 个 buffer 仍然都会按帧返回给 Surface 的消费者，前面帧 metadata 直接丢弃。",
+          "App 通常只收到 1 次 <code>onCaptureStarted</code>/<code>onResultReceived</code>（最后一帧 <code>hasCallback=true</code>），但 8 个 buffer 都回到 Surface 消费者。",
+          "App 仍会收到 8 次结果回调，但框架只为最后一帧分配真实 buffer，前面 7 帧复用同一块 buffer 以节省内存、dequeue 和 Surface 归还次数，减少开销。"
+        ],
+        "answer": 2,
+        "explanation": "<code>registerInFlight()</code> 时 batch 内只有最后一个 request 的 <code>hasCallback=true</code>，前面帧为 false，所以 App 通常只收到一次 <code>onCaptureStarted</code> 和一次 <code>onResultReceived</code>。前面帧的 metadata 仍会被框架处理用于顺序检查/统计，只是不下发 App；每一帧的 buffer 仍然都会返回给 Surface 的消费者。"
+      },
+      {
+        "id": "q3",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "关于 HFR 与 <code>captureBurst()</code> 在提交到 HAL 时的区别，下列哪句最准确？",
+        "options": [
+          "HFR 和 <code>captureBurst</code> 到 HAL 都是每帧单独调用一次 <code>processCaptureRequest</code>，只是 HFR 帧率更高些、一次提交的帧数更多且回调更少。",
+          "HFR 一次 <code>processCaptureRequest</code> 提交一批多帧，只有 batch 最后一帧有 App callback；<code>captureBurst</code> 在普通 session 每帧独立提交并回调。",
+          "HFR 是 <code>captureBurst</code> 的循环版本，两者 App 入口都是 <code>captureBurst()</code>，只是 HFR 会由 App 或框架按帧率重复调用多次，提交次数更多。",
+          "两者都在 constrained high speed session 下工作，区别只是 <code>captureBurst</code> 的 list 大小固定为 1，而 HFR 的 batch 大小固定为 8 且不能改。"
+        ],
+        "answer": 1,
+        "explanation": "HFR 在 constrained high speed session 下由 <code>RequestThread::waitForNextRequestBatch()</code> 凑齐 <code>mBatchSize</code> 个请求，再一次通过 <code>processCaptureRequest</code> 把多帧交给 HAL，且只有 batch 最后一帧回调 App。<code>captureBurst</code> 是普通 session 的一次性连拍，每帧独立提交、每帧都有结果回调，并不属于批处理；两者的 App 入口和目的都不同。"
+      },
+      {
+        "id": "q4",
+        "type": "single",
+        "tag": "prior",
+        "priorQuote": "你之前问过：HFR 为什么更像 <code>setRepeatingBurst</code> 而不是 <code>captureBurst</code>？",
+        "prompt": "接着你之前的疑问：HFR 为什么更像 <code>setRepeatingBurst</code> 而不是 <code>captureBurst</code>？下列哪句最准确？",
+        "options": [
+          "因为 HFR 内部其实分两次调用了 <code>captureBurst()</code>，只是把第二次的 callback 关掉，所以它仍是一次性连拍，只是把两批结果合并成一批返回给 App 和 Surface 消费者，并没有循环，只是每秒帧数更高且延迟更低。",
+          "因为 <code>setRepeatingBurst()</code> 只允许在普通 session 使用，HFR 复用它说明它和 constrained high speed session 无关，只是每秒提交的帧数更高、延迟更低，每次提交的 batch 大小也不会改变。",
+          "因为 <code>captureBurst()</code> 不支持一次传入多个 request，HFR 只能改用 <code>setRepeatingBurst()</code> 来打包多帧并循环提交给普通 session，帧率更高，和 constrained high speed session 无关。",
+          "HFR 走 <code>createHighSpeedRequestList()</code> + <code>setRepeatingBurst()</code>，在 constrained high speed session 循环提交；<code>captureBurst()</code> 一次性连拍、不循环。"
+        ],
+        "answer": 3,
+        "explanation": "HFR 仍然走 <code>setRepeatingBurst()</code>/<code>submitRequestList</code> 这条 repeating 路径，但它要求 constrained high speed session，batch size N 由 HAL 能力和 FPS 配置算出，一次向 HAL 提交多帧且只有最后一帧回调。<code>captureBurst()</code> 是普通 session 下的一次性连拍，每帧独立提交并各自回调，不循环；普通 <code>setRepeatingBurst()</code> 则是普通 session、batch size 1、每帧回调。"
+      }
+    ]
+  },
+  "03": {
+    "questions": [
+      {
+        "id": "q1",
+        "type": "judge",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "判断：<code>CameraDeviceClient</code> 在提交路径上不会分配 <code>frameNumber</code>，也不会从 BufferQueue dequeue buffer，更不会把请求 metadata 写进 request FMQ。",
+        "options": [
+          "对",
+          "错"
+        ],
+        "answer": 0,
+        "explanation": "<code>CameraDeviceClient</code> 负责校验、Surface→stream 映射、补 <code>requestId</code>/输出流 metadata，并把请求交给 <code>Camera3Device</code>。分配 <code>frameNumber</code>、取 buffer、写 request FMQ 分别发生在 <code>RequestThread</code>/<code>Camera3Device</code> 以及 AIDL 层的 <code>processBatchCaptureRequests()</code>，不在 client 层。"
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "关于 <code>CameraDeviceClient</code> 组装 <code>PhysicalCameraSettingsList</code>，下列哪句最准确？",
+        "options": [
+          "物理相机 settings 全部原样保留，不按 HAL 支持列表或任何 available keys 过滤；第一项可以是逻辑相机或任意一个物理相机，只要它在本次 request 中被用到即可，物理相机的顺序也完全不限，且不需要检查输出流。",
+          "第一项可以是物理相机或逻辑相机，由 App 自行选择；只要本次 request 的 sensor pixel mode 一致且 dynamic range profile 合法，即使物理相机 id 不在输出流里也能通过校验，顺序也不限。",
+          "第一项必须是逻辑相机，后面才是物理相机；物理相机 settings 按 <code>ANDROID_REQUEST_AVAILABLE_PHYSICAL_CAMERA_REQUEST_KEYS</code> 过滤，且物理相机 id 必须出现在本次 request 的输出流里。",
+          "物理相机 settings 由 HAL 在 <code>configureStreams</code> 时返回，<code>CameraDeviceClient</code> 只负责把 App 的 Surface 和逻辑相机的 metadata 填进去，不按任何 key 列表过滤，第一项也可以是物理相机。"
+        ],
+        "answer": 2,
+        "explanation": "<code>PhysicalCameraSettingsList</code> 第一项必须是逻辑相机，后续才是各个物理相机的 settings；物理相机的 key 会按 <code>ANDROID_REQUEST_AVAILABLE_PHYSICAL_CAMERA_REQUEST_KEYS</code> 过滤。若某个物理相机 id 没有出现在本次 request 的输出流里，<code>CameraDeviceClient</code> 会直接拒绝该请求，而且权限校验也只检查第一项逻辑相机的 metadata。"
+      },
+      {
+        "id": "q3",
+        "type": "single",
+        "tag": "prior",
+        "priorQuote": "你之前问过：<code>ANDROID_REQUEST_OUTPUT_STREAMS</code> 是什么？为什么 metadata 里还要有它？",
+        "prompt": "接着你之前的问题：<code>ANDROID_REQUEST_OUTPUT_STREAMS</code> 既然不是给 HAL 的，为什么提交请求时还要写进 metadata？下列哪句最准确？",
+        "options": [
+          "它是给 <code>Camera3Device</code> 的内部施工单：client 写入 <code>outputStreamIds</code>，<code>createCaptureRequest()</code> 读出并建好输出流列表后 <code>erase</code> 掉，HAL 最终只看到 settings 和实际 <code>output_buffers</code>。",
+          "它必须一直保留在发给 HAL 的 settings 中，HAL 靠这个 tag 判断本次请求要填哪些 output buffer 位置、buffer 尺寸、是否带物理相机 metadata 以及输入流编号，框架不能提前删除，否则 HAL 无法解析请求，也无法确认输出流。",
+          "它只在 API1 路径使用，Camera2 的 metadata 不走这个 tag；App 会直接把流对象、已经 dequeue 好的 buffer 地址和尺寸传给 HAL 进程，由 HAL 自己填请求并决定输出格式，框架不再翻译 Surface。",
+          "它用来替代 <code>SurfaceMap</code>，把每个 <code>surfaceId</code> 对应的 buffer 地址、输出流列表、输入流编号和 buffer 尺寸直接记在 metadata 里交给 <code>Camera3Device</code>，后续不再维护任何映射表，也不需要再建立任何流对象。"
+        ],
+        "answer": 0,
+        "explanation": "提交时 buffer 还不存在，App 只给了 Surface，所以 client 把 Surface 映射出的 <code>outputStreamIds</code> 写进 <code>ANDROID_REQUEST_OUTPUT_STREAMS</code>，让 <code>Camera3Device</code> 知道这次要准备哪些输出流。该 tag 由 <code>Camera3Device::createCaptureRequest()</code> 读出并用来设置 <code>mOutputStreams</code> / <code>mOutputSurfaces</code>，随后被 <code>erase</code> 掉；HAL 最终只收到 settings 加实际 <code>output_buffers</code>，看不到这张内部施工单。API1 路径只传 metadata，也依赖它告诉 <code>Camera3Device</code> 输出流，而 <code>SurfaceMap</code> 仍提供 <code>streamId</code> 到 <code>surfaceId</code> 的映射。"
+      },
+      {
+        "id": "q4",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "关于 <code>requestId</code> 和 <code>frameNumber</code> 为什么会不一致，下列哪句最准确？",
+        "options": [
+          "<code>frameNumber</code> 由 <code>CameraDeviceClient</code> 在提交时分配并作用域 per client，<code>requestId</code> 由 <code>RequestThread</code> 出队时分配并作用域 per camera device，两者由不同层负责，所以即使一次性 capture 也必然不同且永不相等；cancel/flush 还会回收 requestId，让请求重新使用。",
+          "<code>requestId</code> 由 <code>CameraDeviceClient</code> 提交时分配、作用域 per client；<code>frameNumber</code> 由 <code>RequestThread</code> 出队时分配、作用域 per device；repeating、burst、HFR 都可能让一个 requestId 对应多个 frameNumber，shared session 下两者作用域不同。",
+          "它们是同一套编号，只在 HAL 返回错误或 shared session 时才可能不一致；正常一次性 capture 中 <code>requestId</code> 和 <code>frameNumber</code> 一定相等且严格一一对应，cancel/flush 会让编号回收，repeating 也只是复用同一个 frameNumber，不会出现一对多，也不会因批处理而改变。",
+          "每个 <code>requestId</code> 都只能对应一个 <code>frameNumber</code>，两者只在 shared session 中因 client 不同才不一致；如果请求在出队前被 cancel/flush，框架会跳过分配 frameNumber 并回收该 <code>requestId</code>，下次提交时再重新分配给其他请求，因此不存在一对多的情况，也不会消耗或分配新的帧号。"
+        ],
+        "answer": 1,
+        "explanation": "<code>requestId</code> 由 <code>CameraDeviceClient</code> 在 App 提交时分配，是 per-client 的请求编号；<code>frameNumber</code> 由 <code>RequestThread</code> 在请求出队、准备提交 HAL 时分配并递增，是 per-device 的帧号。两者不对应主要来自：repeating 每轮为同一个 requestId 分配新的 frameNumber；burst 中多个 request 可能共用 requestId，HFR 一次批处理提交多帧也是一个 requestId 对应多个 frameNumber（burst 内再用 burstId 区分第几帧）；shared session 下各 client 有独立的 requestId 空间，但共享同一套 frameNumber 序列。另外，请求在出队前被 clear/cancel/flush 时，<code>RequestThread::clear()</code> 仍会对队列里每个待处理请求执行 <code>(*it)-&gt;mResultExtras.frameNumber = mFrameNumber++</code> 并以 <code>ERROR_CAMERA_REQUEST</code> 通知；<code>requestId</code> 也不会回收复用，因此不存在“只有 requestId 没有 frameNumber”的情况。"
+      }
+    ]
+  },
+  "04": {
+    "questions": [
+      {
+        "id": "q1",
+        "type": "judge",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "判断：<code>RequestThread</code> 每轮从 <code>mRepeatingRequests</code> 取出同一个 <code>CaptureRequest</code> 时会复用这个对象；虽然 <code>mResultExtras.frameNumber</code> 每轮被覆盖，但已登记的 <code>InFlightRequest</code> 保存的是按值传入的副本，所以旧帧的账本不会被改掉。",
+        "options": [
+          "对",
+          "错"
+        ],
+        "answer": 0,
+        "explanation": "repeating 循环复用同一个 <code>CaptureRequest</code> 对象，不会每轮新建，<code>requestId</code> 不变，但每帧出队时分配新的 <code>frameNumber</code> 并覆盖 <code>mResultExtras.frameNumber</code>，<code>mRequestTimeNs</code> 也会更新。<code>registerInFlight()</code> 按值传入 <code>CaptureResultExtras</code>，<code>InFlightRequest</code> 保存提交那一刻的快照，因此旧帧账本里的 <code>resultExtras</code> 不会被下一轮改写。"
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "关于 <code>mRequestQueue</code>、<code>mRepeatingRequests</code> 以及出队时的动作，下列哪句最准确？",
+        "options": [
+          "<code>setRepeatingRequests()</code> 把请求追加到 <code>mRequestQueue</code> 尾部并按旧顺序排队；<code>queueRequestList()</code> 替换 <code>mRepeatingRequests</code> 的全部内容并清空旧模板，两者名称只是历史遗留，实际语义经常互换。",
+          "请求一进入 <code>mRequestQueue</code> 就分配 <code>frameNumber</code> 并写入账本；repeating 请求只在第一轮分配一次，后续循环复用同一个帧号和同一条账本项，不再递增，因此旧帧也能直接用新帧的编号，旧帧的账本项也会被新编号覆盖，无需重新登记。",
+          "<code>waitForNextRequestLocked()</code> 在 <code>mRequestQueue</code> 为空时从 repeating 展开：第一项作为本次请求，其余插入 <code>mRequestQueue</code>；每取出一项才分配 <code>frameNumber = mFrameNumber++</code>。",
+          "repeating 每轮都会重新 new 一个 <code>CaptureRequest</code> 并重置所有字段，所以 <code>requestId</code> 和 <code>frameNumber</code> 每轮都会变化，旧请求对象被释放且不再复用，只有 <code>mRepeatingRequests</code> 里的模板指针保持不变，每轮都从它新建对象。"
+        ],
+        "answer": 2,
+        "explanation": "<code>queueRequestList()</code> 把请求追加到 <code>mRequestQueue</code>，<code>setRepeatingRequests()</code> 替换 <code>mRepeatingRequests</code>，两者职责不能互换。<code>waitForNextRequestLocked()</code> 在 <code>mRequestQueue</code> 为空时取 repeating 的第一项作为本次请求、把剩余项插入 <code>mRequestQueue</code>，每取出一项才分配 <code>frameNumber = mFrameNumber++</code>，所以 frameNumber 不是入队时就定好的。repeating 复用同一个对象而不是每轮 new，因此 <code>requestId</code> 不变、<code>frameNumber</code> 才逐帧变化。"
+      },
+      {
+        "id": "q3",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "有同学认为 <code>CaptureResultExtras</code> 只是给 HAL 传 <code>frameNumber</code> 用的小结构。关于它的真实定位，下列哪句最准确？",
+        "options": [
+          "它随每个 HAL 请求一起下发，HAL 主要靠它里面的 <code>requestId</code>、<code>burstId</code>、trigger id 和 error stream 来把每一帧的请求与结果、错误一一对齐，框架不再另外保存，结果 metadata 里也不需要再覆盖这些字段。",
+          "它是 framework-internal、不发给 HAL 的对账信封：除 <code>requestId</code>/<code>burstId</code>/<code>frameNumber</code> 外，还带 trigger id、<code>partialResultCount</code>、错误流、readout 时间戳与已完成帧号提示等索引。",
+          "它只有 <code>frameNumber</code> 一个字段，其他如错误流、partial 计数、trigger id、已完成帧号提示和 readout 时间戳都存放在 <code>CaptureRequest</code> 或 App 的 settings 里，结果阶段再从那边读取，所以根本不需要这样的对账信封。",
+          "它由 App 在提交 request 时构造并填入，因此 App 可以用自定义字段覆盖框架生成的 <code>requestId</code>、<code>frameNumber</code>、<code>burstId</code> 和错误流信息，HAL 也会照着回传，框架只负责校验字段是否合法，App 也能自行决定是否覆盖。"
+        ],
+        "answer": 1,
+        "explanation": "<code>CaptureResultExtras</code> 是 framework-internal 的“对账信封”，注释明确说它不发给 HAL，HAL 侧用 <code>frameNumber</code> 关联请求和结果。它除了 <code>requestId</code>、<code>burstId</code>、<code>frameNumber</code>，还包含 <code>afTriggerId</code>/<code>precaptureTriggerId</code>、<code>partialResultCount</code>、<code>errorStreamId</code>、<code>errorPhysicalCameraId</code>、last completed 帧号提示以及 readout 时间戳等；框架会用它在结果元数据里覆盖 <code>ANDROID_REQUEST_ID</code> 等字段，而不是由 App 随意构造。"
+      },
+      {
+        "id": "q4",
+        "type": "single",
+        "tag": "prior",
+        "priorQuote": "你之前问过：<code>CaptureRequest.mResultExtras</code> 保存副本，为什么复制它就够？是不是主要为了 <code>frameNumber</code> 对账？",
+        "prompt": "接着你之前的问题：既然 <code>InFlightRequest</code> 只复制了 <code>resultExtras</code> 的副本，为什么这样对结果回传就够，而不必深拷贝整个 <code>CaptureRequest</code>？下列哪句最准确？",
+        "options": [
+          "不只是 <code>frameNumber</code>，<code>resultExtras</code> 还含 <code>requestId</code>/<code>burstId</code>、trigger、partial、错误流、readout 等结果索引；<code>InFlightRequest</code> 也按帧单独存了 buffer 计数、metadata/shutter 状态和 pending 暂存数据，其余大块字段不必复制。",
+          "因为 <code>CaptureRequest</code> 除 <code>resultExtras</code> 外的字段在结果阶段全都用不到：输出流对象、输入 buffer 记录和 settings 都不会参与结果回传、错误归属或对账流程，复制了也只是浪费内存，所以结果阶段从不读取原请求；而且重复提交时这些字段即使被改写，也不会影响已经登记的在途请求，因为框架根本不保存每帧状态。",
+          "因为 <code>InFlightRequest</code> 实际保存的是指向原 <code>CaptureRequest</code> 的引用，只对 <code>resultExtras</code> 单独做了一次拷贝，其他字段等到结果回传时再回原对象读取，因此不会读到新值，也无需额外保存每帧状态，因为 repeating 每轮虽然复用同一个对象，但下一轮只会在旧帧回调完成之后才修改这些字段，时序上保证安全。",
+          "因为真正需要防覆盖的只有 <code>frameNumber</code> 一个字段，其他如 <code>requestId</code>/<code>burstId</code>/trigger/partial/readout 要么每轮不变，要么在旧帧回调里用不到，无需保存也足够对账，<code>InFlightRequest</code> 只保存这一个副本即可，其余状态都由框架在结果到达时从 metadata 现算。"
+        ],
+        "answer": 0,
+        "explanation": "结果回传时 <code>resultExtras</code> 是与 App 对账的那一小包索引，不只是 <code>frameNumber</code>，所以必须按帧保存快照，避免被下一轮 repeating 覆盖。<code>InFlightRequest</code> 还把每帧需要的其他状态单独存了下来：<code>numBuffersLeft</code>、<code>haveResultMetadata</code>/<code>shutterTimestamp</code>、<code>pendingMetadata</code>/<code>collectedPartialResult</code>、<code>pendingOutputBuffers</code>、<code>hasInputBuffer</code>/<code>hasCallback</code>、<code>stillCapture</code>/<code>zslCapture</code>、<code>outputSurfaces</code>/<code>transform</code> 以及时长信息等。<code>CaptureRequest</code> 里的大块字段不需要每帧复制：<code>mSettingsList</code> 已经序列化给 HAL，<code>mOutputStreams</code> 是共享流对象，<code>mInputBuffer</code> 只在请求阶段使用，所以复制 <code>resultExtras</code> 加这些独立状态就够了。"
+      }
+    ]
+  },
+  "05": {
+    "questions": [
+      {
+        "id": "q1",
+        "type": "single",
+        "tag": "prior",
+        "priorQuote": "你之前问过：<code>requestId</code> 和 <code>frameNumber</code> 为什么会不一致？",
+        "prompt": "一次 repeating 请求已经连续跑了多帧，App 看到同一个 <code>requestId</code> 对应多个不同的 <code>frameNumber</code>。按本课说法，最直接的原因是？",
+        "options": [
+          "两者都在结果返回时才分配，只是 <code>requestId</code> 会按帧递增，而 <code>frameNumber</code> 在整个重复周期内保持不变",
+          "<code>requestId</code> 由 <code>CameraDeviceClient</code> 提交时分配，<code>frameNumber</code> 由 <code>RequestThread</code> 取出时分配",
+          "两者都由 <code>RequestThread</code> 分配，但 <code>requestId</code> 每帧递增，<code>frameNumber</code> 只在提交时赋值一次",
+          "两者都由 HAL 按帧分配，只是 <code>requestId</code> 由 App 的 metadata 提供，<code>frameNumber</code> 由框架在回收结果时回填"
+        ],
+        "answer": 1,
+        "explanation": "repeating 中 App 一次提交得到同一个 <code>requestId</code>，但 <code>RequestThread</code> 每取出一帧都会用 <code>mFrameNumber++</code> 分配新的 <code>frameNumber</code>，所以两者不会一一对应。选项把 <code>requestId</code> 说成 HAL 或 App 分配、把 <code>frameNumber</code> 说成固定不变或 HAL 分配，都混淆了各自的分配者与时机。"
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "一次请求经过 <code>RequestThread</code> 时，下面哪组工作是在 <code>prepareHalRequests()</code> 里完成的？",
+        "options": [
+          "调用 HAL 的 <code>processCaptureRequest</code>，根据实际处理数量标记 <code>submitted</code> 并清理 trigger",
+          "从请求队列取出请求并展开 repeating，给每帧分配新的 <code>frameNumber</code>，reprocess 时顺手取 input buffer",
+          "注入 trigger/override、整理 metadata、准备 output buffer，最后 <code>registerInFlight()</code>",
+          "从 HAL 接收结果并更新账本，等 shutter 到达后再把暂存的 output buffer 还给对应 Surface"
+        ],
+        "answer": 2,
+        "explanation": "<code>prepareHalRequests()</code> 是 metadata 和 buffer 合流的地方：注入 trigger/override、过滤并排序 metadata、准备 output buffer（HAL-managed 流只给空位），再 <code>registerInFlight()</code>。取请求并分配 <code>frameNumber</code> 是 <code>waitForNextRequestBatch()</code>，调用 <code>processCaptureRequest</code> 并标记 <code>submitted</code> 是 <code>sendRequestsBatch()</code>，接收结果分发则是 HAL 回调之后的事。"
+      },
+      {
+        "id": "q3",
+        "type": "judge",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "prepareHalRequests() 发现当前请求复用了同一个 CaptureRequest（mPrevRequest == captureRequest）、且没有 trigger/override 变化时，会把 halRequest-&gt;settings 置为 nullptr；这表示让 HAL 沿用上一次的 settings，而不是没有 metadata。",
+        "options": [
+          "对",
+          "错"
+        ],
+        "answer": 0,
+        "explanation": "这是 HAL3 的 settings 复用语义：<code>settings == nullptr</code> 只表示本次不用重新传完整 settings，HAL 应沿用上一帧。判断依据是当前请求与 <code>mPrevRequest</code> 是同一个请求对象、且没有 trigger/override 等变化，并不比较 metadata 字节内容；若把它理解成“请求没有 metadata”就会误判。"
+      },
+      {
+        "id": "q4",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "如果 <code>prepareHalRequests()</code> 为普通输出流调用 <code>getBuffer()</code> 时超时拿不到 buffer，会怎样？",
+        "options": [
+          "跳过这一帧继续提交其余帧，并把该请求留在队列里下次重试",
+          "自动改走 HAL-managed 路径，让 HAL 稍后调用 <code>requestStreamBuffers()</code> 来要 buffer",
+          "把该请求的 <code>settings</code> 置为 <code>nullptr</code> 后提交，等 HAL 返回时再补 buffer",
+          "这次取 buffer 以超时失败，这一批请求会被以错误清理，不会正常提交给 HAL"
+        ],
+        "answer": 3,
+        "explanation": "普通流在 <code>prepareHalRequests()</code> 里同步 <code>getBuffer()</code>，超时会使这批请求失败并清理，不会悄悄改成 HAL-managed 路径，也不会照常提交缺少 buffer 的请求。<code>settings = nullptr</code> 只用于 settings 复用，和缺 buffer 无关。"
+      }
+    ]
+  },
+  "06": {
+    "questions": [
+      {
+        "id": "q1",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "正常情况下，<code>mInFlightMap</code> 里的一帧什么时候才能通过 <code>removeInFlightRequestIfReadyLocked()</code> 销账？",
+        "options": [
+          "HAL 已经把这一帧的 input/output buffer 全部还回来就够，metadata 和 shutter 可以之后再补",
+          "已经收到最终 metadata，并且 <code>notify(SHUTTER)</code> 也到了，buffer 可以之后再慢慢还",
+          "只要 <code>notify(SHUTTER)</code> 到达即可，metadata 和 buffer 由 HAL 保证完整，不必再等",
+          "所有 input/output buffer 都回来，最终 metadata 已收到，且 shutter 时间戳非 0"
+        ],
+        "answer": 3,
+        "explanation": "完成条件等价于 <code>numBuffersLeft == 0 &amp;&amp; (skipResultMetadata || (haveResultMetadata &amp;&amp; shutterTimestamp != 0))</code>：buffer、最终 metadata、shutter 三样齐了才销账。失败请求会用 <code>skipResultMetadata</code> 跳过 metadata 条件，但普通成功请求缺任何一样都不能移除。"
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "tag": "prior",
+        "priorQuote": "你之前问过：<code>CaptureRequest.mResultExtras</code> 保存副本，为什么复制它就够？是不是主要为了 <code>frameNumber</code> 对账？",
+        "prompt": "repeating 每轮会复用同一个 <code>CaptureRequest</code>，框架只在 <code>InFlightRequest</code> 里按值保存一份 <code>resultExtras</code> 副本。为什么这样做就够？",
+        "options": [
+          "因为 <code>InFlightRequest</code> 还持有指向原 <code>CaptureRequest</code> 的引用，副本只是方便给 App 展示编号",
+          "因为 <code>resultExtras</code> 里已经包含 settings 与输出流列表，<code>InFlightRequest</code> 不需要再额外保存任何其他每帧状态",
+          "因为 <code>InFlightRequest</code> 另存了 <code>numBuffersLeft</code>、<code>pendingMetadata</code> 等每帧状态，副本用来保住对账索引",
+          "因为 <code>CaptureRequest</code> 在入队后就不再被改写，保存副本只是防御性写法，其实与 repeating 复用没有关系"
+        ],
+        "answer": 2,
+        "explanation": "<code>InFlightRequest</code> 不是整份 <code>CaptureRequest</code> 的深拷贝：每帧需要的 <code>numBuffersLeft</code>、<code>pendingMetadata</code>、<code>pendingOutputBuffers</code> 等状态它已单独保存，而 <code>resultExtras</code> 是结果回传时对账用的一小包索引，按值复制可避免被下一轮 repeating 覆盖。settings 已经序列化给 HAL、输出流对象是共享的，无需每帧复制；说它存的是整份请求引用或只是防御性写法都不对。"
+      },
+      {
+        "id": "q3",
+        "type": "judge",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "HAL 在 <code>notify(SHUTTER)</code> 之前就通过 <code>processCaptureResult()</code> 还回的 output buffer，会先进入该帧的 <code>pendingOutputBuffers</code>，等快门到了再放行。",
+        "options": [
+          "对",
+          "错"
+        ],
+        "answer": 0,
+        "explanation": "框架不会在 shutter 之前把 buffer 交给 Surface：先到的 buffer 暂存在 <code>pendingOutputBuffers</code>，<code>notifyShutter()</code> 到达后才放行。这样 App 不会在 <code>onCaptureStarted</code> 之前拿到图像。"
+      },
+      {
+        "id": "q4",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "HAL 对某一帧报了 <code>ERROR_REQUEST</code>，框架已经把对应 <code>InFlightRequest</code> 的 <code>skipResultMetadata</code> 置为 <code>true</code>。接下来这帧如何销账？",
+        "options": [
+          "仍必须等最终 metadata 和 shutter 时间戳都到齐，才能从 <code>mInFlightMap</code> 中移除这个失败的请求",
+          "所有 input/output buffer 回来且 <code>numBuffersLeft</code> 归零即可销账，无需 metadata 和 shutter 到齐",
+          "立刻从 <code>mInFlightMap</code> 删除，不用等 buffer 回来，也不用管 <code>numBuffersLeft</code> 是否已经归零",
+          "等 <code>notify(SHUTTER)</code> 到达后即可删除，剩下的 buffer 会由 HAL 自己通过 <code>returnStreamBuffers()</code> 处理"
+        ],
+        "answer": 1,
+        "explanation": "完成条件是 <code>numBuffersLeft == 0 &amp;&amp; (skipResultMetadata || (haveResultMetadata &amp;&amp; shutterTimestamp != 0))</code>。失败请求靠 <code>skipResultMetadata = true</code> 跳过 metadata 和 shutter 条件，但仍要等 buffer 都归还、<code>numBuffersLeft</code> 归零，不会一报错就直接删账本。"
+      }
+    ]
+  },
+  "07": {
+    "questions": [
+      {
+        "id": "q1",
+        "type": "single",
+        "tag": "prior",
+        "priorQuote": "你之前问过：<code>notify(SHUTTER)</code> 和 <code>processCaptureResult</code> 是什么关系？为什么 metadata 来源不是 <code>notify</code>？",
+        "prompt": "关于 HAL 的返回，下面哪句正确描述了 result metadata 与 <code>notify(SHUTTER)</code> 的关系？",
+        "options": [
+          "result metadata 随 <code>notify(SHUTTER)</code> 的 <code>shutterMsg</code> 一起返回，<code>processCaptureResult</code> 只负责还 buffer",
+          "<code>notify(SHUTTER)</code> 会触发框架主动调用 HAL 的 <code>processCaptureResult()</code>，metadata 是在这次调用里取的",
+          "result metadata 由 <code>processCaptureResult()</code> 带回；<code>notify(SHUTTER)</code> 只提供快门时间，并触发缓存内容放行",
+          "两者都只做通知：metadata 是框架读取 <code>ANDROID_SENSOR_TIMESTAMP</code> 后自己生成的，不来自 HAL"
+        ],
+        "answer": 2,
+        "explanation": "AIDL 接口里 <code>processCaptureResult()</code> 才携带 result metadata 和 buffer，<code>notify(SHUTTER)</code> 只带快门时间戳。框架在 <code>notifyShutter()</code> 里记录 <code>shutterTimestamp</code>、发 <code>onCaptureStarted</code>，若 <code>pendingMetadata</code> 已在等待就触发 <code>sendCaptureResult()</code>，并放行 <code>pendingOutputBuffers</code>。"
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "一帧的 result metadata 从 <code>Camera3Device</code> 发到 App，主线依次经过哪条路径？",
+        "options": [
+          "<code>Camera3Stream::returnBuffer()</code> → <code>Surface::queueBuffer()</code> → <code>onResultReceived()</code>",
+          "依次经 <code>mResultQueue</code> → <code>FrameProcessorBase</code> → <code>CameraDeviceClient</code> → <code>onResultReceived()</code>",
+          "<code>notifyShutter()</code> → <code>ICameraDeviceCallbacks.onCaptureStarted()</code> → <code>onResultReceived()</code>",
+          "<code>mInFlightMap</code> → <code>BufferRecords::popInflightRequestBuffer()</code> → <code>onResultReceived()</code>"
+        ],
+        "answer": 1,
+        "explanation": "metadata 走结果队列：<code>sendCaptureResult()</code> 把结果插入 <code>mResultQueue</code>，<code>FrameProcessorBase</code> 线程取走后经 <code>CameraDeviceClient::onResultAvailable()</code> 调用 <code>onResultReceived()</code>。buffer 才走 <code>returnBuffer()</code> → <code>Surface::queueBuffer()</code>，<code>notifyShutter()</code> 发的是 <code>onCaptureStarted</code>。"
+      },
+      {
+        "id": "q3",
+        "type": "judge",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "result metadata 走 <code>mResultQueue</code> 和 <code>FrameProcessorBase</code> 交给 App，output buffer 走 <code>returnBuffer()</code> 和 <code>Surface::queueBuffer()</code>，两条通道彼此独立。",
+        "options": [
+          "对",
+          "错"
+        ],
+        "answer": 0,
+        "explanation": "metadata 和 buffer 是两条流，分别通过结果队列和 Surface 返回；两者靠 <code>frameNumber</code> 在 <code>InFlightRequest</code> 里对齐，但分发路径并不相同。buffer 不会被塞进 <code>mResultQueue</code>，metadata 也不会经过 <code>Surface::queueBuffer()</code>。"
+      },
+      {
+        "id": "q4",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "<code>CameraDeviceClient::onResultAvailable()</code> 把 result metadata 回传给 App 时，优先和回退分别怎么做？",
+        "options": [
+          "优先把 metadata 直接内联在 binder 的 <code>onResultReceived()</code> 参数里；只有超过大小限制才改走结果 FMQ",
+          "优先写进 <code>mResultMetadataQueue</code>；写失败时再通过 <code>notify(SHUTTER)</code> 把 metadata 交给 App",
+          "优先写进请求方向的 FMQ，写不下时再内联到 binder 参数里，并让 HAL 在结果里同时重发一份 metadata",
+          "优先写进 <code>mResultMetadataQueue</code>（结果 FMQ）；写不下或失败时回退成内联的 <code>CameraMetadataNative</code>"
+        ],
+        "answer": 3,
+        "explanation": "<code>onResultAvailable()</code> 优先把 metadata 写入结果 FMQ（<code>mResultMetadataQueue</code>），成功时 binder 侧只需传 <code>fmqSize</code>；FMQ 写失败才回退内联 <code>CameraMetadataNative</code>，物理相机 metadata 同理；vendor client 则会跳过结果 FMQ 直接走内联。请求 FMQ 是请求方向用的，<code>notify(SHUTTER)</code> 也不携带 metadata。"
+      }
+    ]
+  },
+  "09": {
+    "questions": [
+      {
+        "id": "q1",
+        "type": "single",
+        "tag": "prior",
+        "priorQuote": "你之前问过：HAL-managed 流上 HAL 没用掉的 buffer 怎么归还？flush 时怎么处理？",
+        "prompt": "设备 disconnect 收尾时，<code>flushInflightRequests()</code> 清理一条 HAL-managed 流上已经通过 <code>requestStreamBuffers()</code> 发给 HAL、但 HAL 还没还的 buffer，会怎么处理？",
+        "options": [
+          "按未归还的 <code>bufferId</code> 从 BufferRecords 找回 handle，标成 ERROR、timestamp 0 还给 stream",
+          "只清 <code>mInFlightMap</code> 里缓存的 buffer，已经发给 HAL 的那些等 HAL 后续自己逐个归还，框架不再处理，也不等待 App 重试",
+          "按 <code>frameNumber</code> 在账本里找回每个对应的 handle，并以原来的时间戳作为正常帧直接还给 stream，不做错误标记",
+          "先保留这些未归还的 buffer，等 App 重新提交同一个请求后，再用新请求的 buffer 顶替旧 buffer，不需要通知框架"
+        ],
+        "answer": 0,
+        "explanation": "这是 <code>disconnectImpl()</code>（以及 offline session disconnect）在 HAL <code>close()</code> 之后调用的 <code>flushInflightRequests()</code>：先归还 <code>mInFlightMap</code> 中缓存的 <code>pendingOutputBuffers</code> 并清空账本，再用 <code>getInflightRequestBufferKeys()</code> 遍历所有未归还的 <code>bufferId</code>。每个 buffer 通过 <code>popInflightRequestBuffer()</code> 找回 handle，置 <code>CAMERA_BUFFER_STATUS_ERROR</code>、timestamp 0 归还，避免泄漏也不会被当成正常帧。普通的 <code>Camera3Device::flush()</code> 只清队列/repeating 并调 HAL 的 <code>flush()</code>，不要与这个收尾清理混为一谈。"
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "HAL 报 request 或 result 错误后，框架会设置不同的 <code>errorBufStrategy</code>。下面哪项匹配正确？",
+        "options": [
+          "<code>ERROR_BUF_CACHE</code>：立刻把错误 buffer 还给 BufferQueue，并给 App 发 <code>ERROR_CAMERA_BUFFER</code>",
+          "<code>ERROR_BUF_RETURN</code>：把错误 buffer 先缓存，等 shutter 到了再决定是否还给 Surface",
+          "<code>ERROR_BUF_RETURN_NOTIFY</code>：归还错误 buffer，并给 App 发 <code>ERROR_CAMERA_BUFFER</code> 通知",
+          "三种策略都会把 buffer 标成正常状态并保留原时间戳，App 完全感知不到错误"
+        ],
+        "answer": 2,
+        "explanation": "三种策略分别是：<code>ERROR_BUF_CACHE</code> 先缓存，等 shutter/结果再处理；<code>ERROR_BUF_RETURN</code> 直接还给 BufferQueue；<code>ERROR_BUF_RETURN_NOTIFY</code> 在归还的同时给 App 发 <code>ERROR_CAMERA_BUFFER</code>。它们不会把错误 buffer 伪装成正常帧，选项把 CACHE 和 RETURN 的行为对调了。"
+      },
+      {
+        "id": "q3",
+        "type": "judge",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "HAL 发送 <code>ERROR_BUFFER</code> 通知后，框架就以这条通知为准，把相关 buffer 直接还回 Surface，不再检查各 buffer 自己的 <code>status</code>。",
+        "options": [
+          "对",
+          "错"
+        ],
+        "answer": 1,
+        "explanation": "按课程口径，框架不依赖 <code>ERROR_BUFFER</code> 通知，而是看结果里每个 buffer 自己的 <code>status</code>。真正的错误处理还会结合 <code>errorBufStrategy</code>（缓存、直接归还或归还并通知 App），不是一律直接还回 Surface。"
+      },
+      {
+        "id": "q4",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "关于 <code>Camera3Device::flush()</code> 的清理顺序和职责，下面哪句正确？",
+        "options": [
+          "先等 HAL 主动把全部 in-flight buffer 都还完，再调用 HAL 的 <code>flush()</code>，并在这时清空队列、repeating 和账本，最后才调用 <code>flushInflightRequests()</code>",
+          "只清空 <code>mInFlightMap</code> 里的账本和缓存 buffer，不碰 <code>RequestThread</code> 里排队的请求和 repeating，最后由 HAL 的 <code>flush()</code> 自动收尾，无需再调用 <code>clear()</code>",
+          "先调 <code>flushInflightRequests()</code> 清空账本和缓存 buffer，再让 <code>mRequestThread</code> 清空队列和 repeating，最后调 HAL 的 <code>flush()</code> 补完剩余 in-flight 请求",
+          "先 <code>clear()</code> 清队列和 repeating，再调 HAL 的 <code>flush()</code>；<code>flushInflightRequests()</code> 不在其中，是 <code>disconnectImpl()</code> 关 HAL 之后的兜底回收清理"
+        ],
+        "answer": 3,
+        "explanation": "<code>Camera3Device::flush()</code> 先执行 <code>mRequestThread-&gt;clear()</code>：清 <code>mRequestQueue</code> 与 repeating，并给队列里待处理的请求分配本应使用的 <code>frameNumber</code>、报 <code>ERROR_CAMERA_REQUEST</code>；随后 <code>mRequestThread-&gt;flush()</code> 调 HAL 的 <code>flush()</code>。它本身不调用 <code>flushInflightRequests()</code>，后者只在 <code>disconnectImpl()</code>（HAL <code>close()</code> 之后）和 offline session disconnect 中做收尾回收。"
+      }
+    ]
+  },
+  "08": {
+    "questions": [
+      {
+        "id": "q1",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "在 HAL-managed 流上，<code>processCaptureRequest</code> 发给 HAL 的 output buffer 是什么形态？",
+        "options": [
+          "一个只带 acquire fence 的占位 handle，buffer 指针为空，<code>bufferId</code> 由 HAL 在结果里填写",
+          "空位：<code>buffer = nullptr</code>、<code>bufferId = 0</code>，等 HAL 需要时调 <code>requestStreamBuffers()</code> 申请",
+          "已经由框架提前 dequeue 好的真实 handle，<code>bufferId</code> 先固定为 0，等结果回来时再给它分配编号",
+          "只带 <code>streamId</code> 和 <code>bufferId</code> 两个编号字段，handle 由 HAL 自己创建并登记到框架的 <code>BufferRecords</code> 里"
+        ],
+        "answer": 1,
+        "explanation": "HAL-managed 流的 output stream 在 <code>prepareHalRequests()</code> 里不 dequeue，只填空位：<code>buffer = nullptr</code>、<code>bufferId = 0</code>（<code>BUFFER_ID_NO_BUFFER</code>）、status OK、fences 为 -1。真正的 buffer 要等 HAL 调 <code>requestStreamBuffers()</code> 才发放。"
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "HAL 调用 <code>requestStreamBuffers()</code> 后，框架怎样让这个 buffer 在结果回传时能被找回？",
+        "options": [
+          "在 <code>InFlightRequest</code> 里按 <code>frameNumber</code> 和 <code>streamId</code> 存下这个 handle，等结果回来时再按帧号查回它",
+          "把 handle 写进发出去的 result metadata，等 HAL 回传 <code>requestId</code> 时再从结果里一起取出来",
+          "只在目标 <code>Surface</code> 里保留这个 handle，等 HAL 调 <code>queueBuffer()</code> 时再补一个 <code>bufferId</code>",
+          "用 <code>BufferRecords</code> 记下 <code>bufferId ↔ handle</code>，把 <code>bufferId</code> 随 <code>StreamBuffer</code> 给 HAL"
+        ],
+        "answer": 3,
+        "explanation": "框架用 <code>BufferRecords</code> 的 <code>mRequestedBufferMap</code> 记录 <code>bufferId → (streamId, handle)</code>，返回给 HAL 的 <code>StreamBuffer</code> 带 <code>bufferId</code>。之后 HAL 在 <code>processCaptureResult()</code> 或 <code>returnStreamBuffers()</code> 里回传 <code>bufferId</code>，框架据此找回 handle。"
+      },
+      {
+        "id": "q3",
+        "type": "single",
+        "tag": "prior",
+        "priorQuote": "你之前问过：<code>requestId</code> 和 <code>frameNumber</code> 为什么会不一致？",
+        "prompt": "把这个问题放到本章：为什么 HAL-managed buffer 不用 <code>frameNumber</code> 对账，而要用独立的 <code>bufferId</code>？",
+        "options": [
+          "因为 <code>frameNumber</code> 是 App 侧分配的请求编号，HAL 侧根本拿不到这个值，所以不能用来追踪具体的 buffer",
+          "因为 <code>frameNumber</code> 只负责 metadata 的帧级对账，而所有 output buffer 都不应该用帧号来标识，只能另起编号",
+          "因为 buffer 在 <code>requestStreamBuffers()</code> 时被取走，不绑定某一帧，可能过几帧才用；<code>bufferId</code> 标识它本身",
+          "因为 <code>bufferId</code> 是每次 <code>processCaptureResult()</code> 时临时新生成的编号，天然比帧号更准确地对应某一个 buffer"
+        ],
+        "answer": 2,
+        "explanation": "<code>frameNumber</code> 标识“这一帧”，由 RequestThread 分配，HAL 会在回调里回传；但 HAL-managed buffer 在 <code>requestStreamBuffers()</code> 时就被取走，并不绑定某一帧，可能提前要来、过几帧才用。所以用 <code>BufferRecords</code> 维护的 <code>bufferId</code> 来标识“这个 buffer”本身。"
+      },
+      {
+        "id": "q4",
+        "type": "judge",
+        "tag": "core",
+        "priorQuote": null,
+        "prompt": "判断下面这句话：HAL 在 <code>processCaptureResult()</code> 里归还了某帧的 buffer（带 <code>bufferId</code>），但 <code>notify(SHUTTER)</code> 还没到；框架会立刻把 buffer 还给 Surface。",
+        "options": [
+          "对",
+          "错"
+        ],
+        "answer": 1,
+        "explanation": "框架会先用 <code>bufferId</code> 找回 handle，但不会立刻还给 Surface，而是放进该帧 <code>InFlightRequest</code> 的 <code>pendingOutputBuffers</code>；等 <code>notify(SHUTTER)</code> 到达后才 <code>returnBuffer()</code> → <code>Surface::queueBuffer()</code>，避免 App 在 <code>onCaptureStarted</code> 之前拿到图像。"
+      },
+      {
+        "id": "q5",
+        "type": "single",
+        "tag": "prior",
+        "priorQuote": "你之前问过：repeating 复用同一个 <code>CaptureRequest</code>，<code>InFlightRequest</code> 为什么还要保存 <code>resultExtras</code> 副本？",
+        "prompt": "下面哪种理解，和本章的 Buffer 生命周期也对得上？",
+        "options": [
+          "同一 <code>CaptureRequest</code> 会被重复使用，每帧的 <code>frameNumber</code> 和账本状态独立；buffer 本身由 <code>bufferId</code> 跟踪",
+          "每个 HAL-managed buffer 都要把完整的 <code>CaptureRequest</code> 复制一份存进 <code>InFlightRequest</code>，方便归还时查流",
+          "<code>resultExtras</code> 里保存着每个 buffer 的 handle，所以必须复制一份给 <code>BufferRecords</code> 当作归还凭证",
+          "因为 <code>bufferId</code> 每一帧都会重新生成一个新编号，需要靠 <code>resultExtras</code> 的副本把上一帧遗留的旧编号覆盖掉"
+        ],
+        "answer": 0,
+        "explanation": "repeating 复用同一个 <code>CaptureRequest</code> 模板，所以 <code>InFlightRequest</code> 按值保存每帧独立的 <code>resultExtras</code> 快照，并单独维护该帧的 <code>numBuffersLeft</code>、<code>pendingOutputBuffers</code> 等状态。它不是深拷贝整个 <code>CaptureRequest</code>，也不保存 buffer handle；HAL-managed buffer 由 <code>BufferRecords</code> 按 <code>bufferId</code> 单独跟踪。"
+      },
+      {
+        "id": "q6",
+        "type": "single",
+        "tag": "trap",
+        "priorQuote": null,
+        "prompt": "HAL 通过 <code>requestStreamBuffers()</code> 要来了一个 buffer，但最终没把它用在任何一帧上。怎样归还才符合本章流程？",
+        "options": [
+          "用 <code>processCaptureResult()</code> 带一个无效的 <code>frameNumber</code> 把 buffer 还给框架，框架会自动把该 buffer 丢弃",
+          "调用 <code>returnStreamBuffers()</code> 归还；框架按 <code>bufferId</code> 找回 handle，timestamp 0 不会当正常帧",
+          "留在 HAL 内部先不归还，等下一次调用 <code>requestStreamBuffers()</code> 时由框架自动回收并释放这条流的额度",
+          "由 HAL 直接释放掉这个 handle，不必再通知框架，因为这个 buffer 没有绑定任何一帧，也不占用这条流的在途额度"
+        ],
+        "answer": 1,
+        "explanation": "HAL 要来但没用掉的 buffer 走 <code>returnStreamBuffers()</code>；框架按 <code>bufferId</code> 调 <code>popInflightRequestBuffer()</code> 找回 handle 后归还。它没有有效 timestamp（0），会被丢弃/取消，不会当成一帧图像。"
+      }
+    ]
+  }
+}

@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-style="a">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f2ea">
+  <title>第 4 课 · CaptureRequest 与请求队列 — Camera Framework 互动知识库</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body data-page="lesson" data-lesson-id="04">
+  
+  <svg class="svg-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="i-aperture" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 3.4 8.2 10h7.6L12 3.4Zm8.6 5.3-6.6.2 3.8 6.3 2.8-6.5ZM20 15.4l-5.7-3.5-2 7 7.7-3.5Zm-9.7 5-2.2-6.5-5.7 3.6 7.9 2.9Zm-8-5.2 6.3-2.2-3.8-6.2-2.5 8.4Zm2.6-9.2 5.5 3.4 2.2-6.6-7.7 3.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24">
+      <path d="M12 2.8c.6 4.6 3 7 7.6 7.6-4.6.6-7 3-7.6 7.6-.6-4.6-3-7-7.6-7.6 4.6-.6 7-3 7.6-7.6Z" fill="currentColor"/>
+      <path d="M19 15.2c.3 2.1 1.3 3.1 3.4 3.4-2.1.3-3.1 1.3-3.4 3.4-.3-2.1-1.3-3.1-3.4-3.4 2.1-.3 3.1-1.3 3.4-3.4Z" fill="currentColor" opacity=".7"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 7.5V12l3.2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="m5 12.5 4.3 4.3L19 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M4 12h15m-5.5-5.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+
+  <div class="reading-progress" aria-hidden="true"><div id="readingProgressBar"></div></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      
+        <a class="brand" href="../index.html" aria-label="Camera Framework 互动知识库首页">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-aperture"></use></svg></span>
+          <span class="brand-text">
+            <span class="brand-name">CFW 知识库</span>
+            <span class="brand-sub">Camera Framework</span>
+          </span>
+        </a>
+      <div class="topbar-lesson">
+        <span class="lesson-pill">第 4 课</span>
+        <span class="lesson-crumb">CaptureRequest 与请求队列</span>
+      </div>
+      <div class="topbar-actions">
+        
+        <div class="style-switch" role="group" aria-label="切换界面风格">
+          <button type="button" class="style-btn" data-style-btn="a" title="风格 A · 纸感文档" aria-pressed="false"><span class="sw-letter">A</span><span class="sw-name">纸感</span></button>
+          <button type="button" class="style-btn" data-style-btn="b" title="风格 B · 卡片工作台" aria-pressed="false"><span class="sw-letter">B</span><span class="sw-name">卡片</span></button>
+          <button type="button" class="style-btn" data-style-btn="c" title="风格 C · 夜读双栏" aria-pressed="false"><span class="sw-letter">C</span><span class="sw-name">夜读</span></button>
+        </div>
+        <button type="button" class="top-quiz-btn js-open-quiz" id="topQuizBtn" aria-label="打开本章测试">
+          <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+          <span><span class="hide-mobile">本章</span>测试</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    
+    <aside class="sidebar" aria-label="主线课程导航">
+      <div class="side-head">
+        <a class="course-cover" href="../index.html" aria-label="课程首页"><svg class="icon" aria-hidden="true"><use href="#i-aperture"></use></svg></a>
+        <a class="side-head-link" href="../index.html">
+          <strong>Camera Framework</strong>
+          <span>请求链路 · 互动知识库</span>
+        </a>
+      </div>
+      <div class="side-section">
+        <p class="side-label">主线课程 · 13 节</p>
+        <nav class="course-nav" aria-label="主线课程列表">
+          <a class="course-item" href="../lessons/00.html" data-side-lesson="00">
+      <span class="course-num">00</span>
+      <span class="course-name">总览与三条流</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/01.html" data-side-lesson="01">
+      <span class="course-num">01</span>
+      <span class="course-name">会话与流</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/02a.html" data-side-lesson="02a">
+      <span class="course-num">02A</span>
+      <span class="course-name">capture / burst / repeating</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/02b.html" data-side-lesson="02b">
+      <span class="course-num">02B</span>
+      <span class="course-name">reprocess / ZSL</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/02c.html" data-side-lesson="02c">
+      <span class="course-num">02C</span>
+      <span class="course-name">HFR 批处理</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/03.html" data-side-lesson="03">
+      <span class="course-num">03</span>
+      <span class="course-name">进入 CameraDeviceClient</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item is-active" href="../lessons/04.html" data-side-lesson="04" aria-current="page">
+      <span class="course-num">04</span>
+      <span class="course-name">CaptureRequest 与队列</span>
+      <span class="course-mark">当前</span>
+    </a>
+<a class="course-item" href="../lessons/05.html" data-side-lesson="05">
+      <span class="course-num">05</span>
+      <span class="course-name">RequestThread 与 prepare</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/06.html" data-side-lesson="06">
+      <span class="course-num">06</span>
+      <span class="course-name">InFlightRequest 账本</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/07.html" data-side-lesson="07">
+      <span class="course-num">07</span>
+      <span class="course-name">HAL 返回与分发</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/08.html" data-side-lesson="08">
+      <span class="course-num">08</span>
+      <span class="course-name">HAL-managed Buffer</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/09.html" data-side-lesson="09">
+      <span class="course-num">09</span>
+      <span class="course-name">异常与特殊路径</span>
+      <span class="course-mark"></span>
+    </a>
+<a class="course-item" href="../lessons/10.html" data-side-lesson="10">
+      <span class="course-num">10</span>
+      <span class="course-name">端到端总结</span>
+      <span class="course-mark"></span>
+    </a>
+        </nav>
+      </div>
+      <div class="side-section">
+        <p class="side-label">本课快捷入口</p>
+        <div class="side-quick-links">
+          <a href="#s1"><span class="quick-dot"></span>一句话</a>
+<a href="#s2"><span class="quick-dot"></span>CaptureRequest 里有什么</a>
+<a href="#s3"><span class="quick-dot"></span>两个队列</a>
+<a href="#s4"><span class="quick-dot"></span>关键：repeating 复用同一个对象</a>
+          <a href="#s-quiz"><span class="quick-dot"></span>章节测试</a>
+        </div>
+      </div>
+      <div class="side-tip">
+        <span class="side-tip-icon">✦</span>
+        <div>
+          <strong>试试划词问 AI</strong>
+          <p>选中正文任意一段文字，点浮出的「问 AI 助教」，真实模型结合本课回答。</p>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary side-quiz-btn js-open-quiz">
+        <span>开始本章测试</span>
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+      </button>
+      <p class="side-foot">第 4 课 · 4 道题 · 约 2 分钟</p>
+    </aside>
+
+    <div class="main-col">
+      <div class="content-grid">
+        <main class="page">
+          <nav class="page-breadcrumb" aria-label="面包屑">
+            <a href="../index.html">← 全部课程</a>
+            <span class="crumb-sep">/</span>
+            <span>第 4 课</span>
+            <span class="crumb-sep">/</span>
+            <span>请求对象 · 队列与副本</span>
+          </nav>
+
+          <article class="article prose" id="article" aria-label="第 4 课正文">
+            <header class="article-header" id="article-top">
+              <div class="eyebrow">
+                <span class="eyebrow-pill">第 4 课</span>
+                <span class="eyebrow-dot"></span>
+                <span>主线课程 · 请求对象 · 队列与副本</span>
+              </div>
+              <h1>CaptureRequest 与请求队列</h1>
+              <p class="article-sub">CaptureRequest 是 Camera3Device 内部的请求对象；repeating 复用它，而每帧的 InFlightRequest 保存 resultExtras 副本独立对账。</p>
+              <div class="article-stats">
+                <span class="stat-chip"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>约 8 分钟</span>
+                <span class="stat-chip">4 道章节测试</span>
+                <span class="stat-chip stat-chip-accent"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>1 道来自你之前的提问</span>
+              </div>
+            </header>
+
+            <blockquote class="scope-note">
+              <p><strong>本课范围</strong>　重点是 CaptureRequest 的字段、两个队列，以及 resultExtras 副本的必要性；优化标志后面用到再看。</p>
+            </blockquote>
+            
+            <section class="lesson-section" id="s1" data-toc>
+              <h2>一句话</h2>
+              <p><a class="term term-mono" href="../terms/capture-request.html" data-term="capture-request">CaptureRequest</a> 是 <a class="term term-mono" href="../terms/camera3-device.html" data-term="camera3-device">Camera3Device</a> 内部的“请求对象”：</p>
+<blockquote class="key-quote">
+<p>它把 metadata、输出流、输入流、resultExtras 打包在一起；
+队列里放的是它的 <code>sp&lt;CaptureRequest&gt;</code>，repeating 会重复使用同一个对象。</p>
+</blockquote>
+
+            </section>
+
+            <section class="lesson-section" id="s2" data-toc>
+              <h2>CaptureRequest 里有什么</h2>
+              <div class="table-wrap"><table class="compare-table">
+<thead>
+<tr>
+<th>字段</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="term term-mono" href="../terms/capture-request.html" data-term="capture-request">mSettingsList</a></td>
+<td>逻辑相机 + 物理相机的 metadata</td>
+</tr>
+<tr>
+<td><code>mOutputStreams</code></td>
+<td>这次要用的输出流对象</td>
+</tr>
+<tr>
+<td><a class="term term-mono" href="../terms/surface-map.html" data-term="surface-map">mOutputSurfaces</a></td>
+<td><code>streamId → [surfaceId...]</code></td>
+</tr>
+<tr>
+<td><code>mInputStream</code> / <code>mInputBuffer</code></td>
+<td>reprocess 的输入流和输入 buffer</td>
+</tr>
+<tr>
+<td><a class="term term-mono" href="../terms/result-extras.html" data-term="result-extras">mResultExtras</a></td>
+<td><a class="term term-mono" href="../terms/request-id.html" data-term="request-id">requestId</a> / <a class="term term-mono" href="../terms/frame-number.html" data-term="frame-number">frameNumber</a> / <a class="term term-mono" href="../terms/burst-id.html" data-term="burst-id">burstId</a></td>
+</tr>
+<tr>
+<td><a class="term term-mono" href="../terms/hfr.html" data-term="hfr">mBatchSize</a></td>
+<td>HFR 批大小，普通请求是 1</td>
+</tr>
+<tr>
+<td><code>mRepeating</code></td>
+<td>这个请求是不是 repeating</td>
+</tr>
+<tr>
+<td><code>mRequestTimeNs</code></td>
+<td>请求创建/入队时间，repeating 每轮更新</td>
+</tr>
+</tbody>
+</table></div>
+
+            </section>
+
+            <section class="lesson-section" id="s3" data-toc>
+              <h2>两个队列</h2>
+              <div class="code-block"><div class="code-bar"><span class="code-lang">C++</span><button type="button" class="code-copy" aria-label="复制代码">复制</button></div><pre><code>RequestList mRequestQueue;       // 一次性请求队列
+RequestList mRepeatingRequests;  // repeating 模板</code></pre></div>
+<ul>
+<li><code>queueRequestList()</code>：把请求追加到 <code>mRequestQueue</code>。</li>
+<li><code>setRepeatingRequests()</code>：替换 <a class="term term-mono" href="../terms/repeating-request.html" data-term="repeating-request">mRepeatingRequests</a>。</li>
+<li><a class="term term-mono" href="../terms/request-thread.html" data-term="request-thread">waitForNextRequestLocked()</a>：
+<ul>
+<li>如果 <code>mRequestQueue</code> 空，就把 repeating 展开；</li>
+<li>第一项作为本次请求，其余插入 <code>mRequestQueue</code>；</li>
+<li>每取出一项，分配 <code>frameNumber = mFrameNumber++</code>。</li>
+</ul>
+</li>
+</ul>
+
+            </section>
+
+            <section class="lesson-section" id="s4" data-toc>
+              <h2>关键：repeating 复用同一个对象</h2>
+              <p><a class="term term-mono" href="../terms/repeating-request.html" data-term="repeating-request">mRepeatingRequests</a> 里存的是 <code>sp&lt;CaptureRequest&gt;</code>。循环时不会每轮新建对象，
+而是重复使用同一个 <a class="term term-mono" href="../terms/capture-request.html" data-term="capture-request">CaptureRequest</a>：</p>
+<ul>
+<li><a class="term term-mono" href="../terms/request-id.html" data-term="request-id">requestId</a> 不变；</li>
+<li><code>mRequestTimeNs</code> 每轮更新；</li>
+<li><code>mResultExtras.frameNumber</code> 每轮被新值覆盖；</li>
+<li>但在途请求的 <a class="term term-mono" href="../terms/inflight-request.html" data-term="inflight-request">InFlightRequest</a> 保存的是 <a class="term term-mono" href="../terms/result-extras.html" data-term="result-extras">resultExtras</a> 的<strong>副本</strong>，
+所以旧帧的 frameNumber 不会被改掉。</li>
+</ul>
+
+            </section>
+
+            <section class="lesson-section" id="s5" data-toc>
+              <h2>InFlightRequest 为什么保存副本</h2>
+              <p><code>registerInFlight()</code> 长这样：</p>
+<div class="code-block"><div class="code-bar"><span class="code-lang">C++</span><button type="button" class="code-copy" aria-label="复制代码">复制</button></div><pre><code>registerInFlight(frameNumber,
+                 totalNumBuffers,
+                 captureRequest-&gt;mResultExtras,  // 传值
+                 ...);</code></pre></div>
+<p><a class="term term-mono" href="../terms/inflight-request.html" data-term="inflight-request">InFlightRequest</a> 的构造函数参数是 <code>CaptureResultExtras extras</code>（按值传递），
+成员初始化是 <a class="term term-mono" href="../terms/result-extras.html" data-term="result-extras">resultExtras(extras)</a>，所以存的是<strong>提交那一刻的快照</strong>。</p>
+<p>时间线：</p>
+<div class="diagram-block"><pre>第 1 轮：
+  CaptureRequest.mResultExtras.frameNumber = 100
+  registerInFlight(...)
+    → InFlightRequest#100.resultExtras.frameNumber = 100  （副本）
+
+第 2 轮：
+  CaptureRequest.mResultExtras.frameNumber = 101   // 同一个对象被改写
+  InFlightRequest#100.resultExtras.frameNumber 仍然是 100</pre></div>
+<p>如果存的是指针/引用，会出什么问题？</p>
+<ul>
+<li>下一轮 repeating 改写 <code>CaptureRequest::mResultExtras.frameNumber</code>，
+旧帧的账本也会跟着变；</li>
+<li><a class="term term-mono" href="../terms/process-capture-result.html" data-term="process-capture-result">processCaptureResult</a> 按 frameNumber 找到 <code>InFlightRequest</code> 后，
+里面的 <code>resultExtras</code> 可能已经是新帧的；</li>
+<li>App 回调里的 <a class="term term-mono" href="../terms/request-id.html" data-term="request-id">requestId</a> / <a class="term term-mono" href="../terms/frame-number.html" data-term="frame-number">frameNumber</a> / <a class="term term-mono" href="../terms/burst-id.html" data-term="burst-id">burstId</a> 就会错；</li>
+<li>旧帧可能被误判为“已完成”或“找不到”。</li>
+</ul>
+<p>所以：</p>
+<blockquote>
+<p><a class="term term-mono" href="../terms/capture-request.html" data-term="capture-request">CaptureRequest</a> 是<strong>模板</strong>，可以重复使用；
+<code>InFlightRequest</code> 是<strong>每帧的存档</strong>，必须是独立副本。</p>
+</blockquote>
+<p>注意：这里的“副本”主要说 <code>resultExtras</code>。<code>InFlightRequest</code> 还会按帧保存
+<code>pendingMetadata</code>、<a class="term term-mono" href="../terms/pending-output-buffers.html" data-term="pending-output-buffers">pendingOutputBuffers</a> 等；它不是把整个 <code>CaptureRequest</code> 深拷贝一份。</p>
+
+            </section>
+
+            <section class="lesson-section" id="s6" data-toc>
+              <h2>CaptureResultExtras 里到底有什么</h2>
+              <p><a class="term term-mono" href="../terms/result-extras.html" data-term="result-extras">CaptureResultExtras</a> 是框架内部的“对账信封”，注释明确说它<strong>不发给 HAL</strong>。
+里面主要有：</p>
+<div class="table-wrap"><table class="compare-table">
+<thead>
+<tr>
+<th>字段</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="term term-mono" href="../terms/request-id.html" data-term="request-id">requestId</a></td>
+<td>App 可见的请求编号，结果回 App 时要用</td>
+</tr>
+<tr>
+<td><a class="term term-mono" href="../terms/burst-id.html" data-term="burst-id">burstId</a></td>
+<td>burst 内第几帧</td>
+</tr>
+<tr>
+<td><a class="term term-mono" href="../terms/frame-number.html" data-term="frame-number">frameNumber</a></td>
+<td>帧级主键，和 <a class="term term-mono" href="../terms/inflight-request.html" data-term="inflight-request">InFlightRequest</a> 的 key 对齐</td>
+</tr>
+<tr>
+<td><code>afTriggerId</code> / <code>precaptureTriggerId</code></td>
+<td>触发器的编号，结果里要带回</td>
+</tr>
+<tr>
+<td><a class="term term-mono" href="../terms/partial-result.html" data-term="partial-result">partialResultCount</a></td>
+<td>当前是第几次 partial result</td>
+</tr>
+<tr>
+<td><code>errorStreamId</code></td>
+<td>buffer 错误时，哪条流出错</td>
+</tr>
+<tr>
+<td><code>errorPhysicalCameraId</code></td>
+<td>哪个物理相机出错</td>
+</tr>
+<tr>
+<td><code>lastCompletedRegular/Reprocess/ZslFrameNumber</code></td>
+<td>给 App 的“已完成帧号”提示</td>
+</tr>
+<tr>
+<td><code>hasReadoutTimestamp</code> / <code>readoutTimestamp</code></td>
+<td>readout 时间戳</td>
+</tr>
+<tr>
+<td><code>multiResConcurrentReadersStart</code></td>
+<td>多分辨率并发读信息</td>
+</tr>
+</tbody>
+</table></div>
+<p>所以它不是只有 <code>frameNumber</code>，而是“这一帧是谁、属于哪个 burst、出错时是哪条流、
+partial 到第几次、readout 时间是多少”的一整套索引。</p>
+
+            </section>
+
+            <section class="lesson-section" id="s7" data-toc>
+              <h2>为什么复制 resultExtras 就够</h2>
+              <p>因为 <a class="term term-mono" href="../terms/inflight-request.html" data-term="inflight-request">InFlightRequest</a> 不是只存 <a class="term term-mono" href="../terms/result-extras.html" data-term="result-extras">resultExtras</a>，它还把每帧需要的状态单独存了：</p>
+<ul>
+<li><code>numBuffersLeft</code>：还差几个 buffer</li>
+<li><code>haveResultMetadata</code> / <a class="term term-mono" href="../terms/shutter-notify.html" data-term="shutter-notify">shutterTimestamp</a>：metadata 和 shutter 到没到</li>
+<li><code>pendingMetadata</code> / <a class="term term-mono" href="../terms/partial-result.html" data-term="partial-result">collectedPartialResult</a>：先到的 metadata</li>
+<li><a class="term term-mono" href="../terms/pending-output-buffers.html" data-term="pending-output-buffers">pendingOutputBuffers</a>：先到的 buffer</li>
+<li><code>hasInputBuffer</code> / <code>hasCallback</code></li>
+<li><code>stillCapture</code> / <a class="term term-mono" href="../terms/zsl.html" data-term="zsl">zslCapture</a></li>
+<li><code>physicalCameraIds</code> / <code>outputSurfaces</code> / <code>transform</code></li>
+<li><code>minExpectedDuration</code> / <code>maxExpectedDuration</code></li>
+</ul>
+<p>而 <a class="term term-mono" href="../terms/capture-request.html" data-term="capture-request">CaptureRequest</a> 里的大块东西不需要每帧复制：</p>
+<ul>
+<li><code>mSettingsList</code>：已经序列化给 HAL 了，结果阶段不用再存一份；</li>
+<li><code>mOutputStreams</code>：流对象是共享的，buffer 回来时按 stream 找即可；</li>
+<li><code>mInputBuffer</code>：输入 buffer 只在请求阶段用，结果阶段有 input buffer 指针/记录。</li>
+</ul>
+<p>所以复制 <code>resultExtras</code> 就够，是因为它刚好是“结果回传时用来对账的那一小包索引”；
+其余每帧状态，<code>InFlightRequest</code> 已经单独存了。</p>
+
+            </section>
+
+            <section class="lesson-section noncore-section" id="s8" data-toc>
+              <div class="noncore-head">
+                <h2>非核心（先知道有这回事）</h2>
+                <span class="noncore-badge">选读 · 不要求记住</span>
+              </div>
+              <ul>
+<li><code>mPrevRequest</code>、trigger map、各种 <code>m*Updated</code> 标志用于优化/去重，后面用到再看。</li>
+<li><a class="term term-mono" href="../terms/hfr.html" data-term="hfr">mBatchSize</a> 只有在 HFR 下才会大于 1。</li>
+<li><a class="term term-mono" href="../terms/capture-request.html" data-term="capture-request">CaptureRequest</a> 是 <code>LightRefBase</code>，用 <code>sp</code> 管理生命周期。</li>
+</ul>
+
+            </section>
+            
+            <section class="lesson-section keyword-section" id="s-terms">
+              <div class="keyword-head">
+                <h2>本课关键词</h2>
+                <span>点击任意术语，先看定义或进入完整词条</span>
+              </div>
+              <div class="term-chip-list keyword-list">
+                <button type="button" class="term-chip" data-open-term="capture-request">CaptureRequest</button>
+                <button type="button" class="term-chip" data-open-term="camera3-device">Camera3Device</button>
+                <button type="button" class="term-chip" data-open-term="surface-map">SurfaceMap</button>
+                <button type="button" class="term-chip" data-open-term="result-extras">CaptureResultExtras</button>
+                <button type="button" class="term-chip" data-open-term="request-id">requestId</button>
+                <button type="button" class="term-chip" data-open-term="frame-number">frameNumber</button>
+                <button type="button" class="term-chip" data-open-term="burst-id">burstId</button>
+                <button type="button" class="term-chip" data-open-term="hfr">HFR</button>
+                <button type="button" class="term-chip" data-open-term="repeating-request">repeating request</button>
+                <button type="button" class="term-chip" data-open-term="request-thread">RequestThread</button>
+                <button type="button" class="term-chip" data-open-term="inflight-request">InFlightRequest</button>
+                <button type="button" class="term-chip" data-open-term="process-capture-result">processCaptureResult()</button>
+                <button type="button" class="term-chip" data-open-term="pending-output-buffers">pendingOutputBuffers</button>
+                <button type="button" class="term-chip" data-open-term="partial-result">partial result</button>
+                <button type="button" class="term-chip" data-open-term="shutter-notify">notify(SHUTTER)</button>
+                <button type="button" class="term-chip" data-open-term="zsl">ZSL</button>
+              </div>
+            </section>
+
+            <section class="lesson-section quiz-cta" id="s-quiz" data-toc>
+              <div class="quiz-cta-main">
+                <div class="quiz-cta-kicker">CHAPTER CHECK · 第 4 课</div>
+                <h2>学完了？用 4 道题检验一下</h2>
+                <p>覆盖本章核心、易错边界，以及你之前问过的相关知识点；提交后立即看解析，也可以让真实 AI 助教逐题复盘。</p>
+                <div class="quiz-cta-tags">
+                  <span class="cta-tag">本章核心 × 2</span>
+                <span class="cta-tag cta-tag-prior">你之前的提问 × 1</span>
+                <span class="cta-tag cta-tag-trap">易错点 × 1</span>
+                </div>
+                <div class="quiz-cta-meta">
+                  <span class="js-last-score">还没有测试记录</span>
+                  <span class="meta-dot">·</span>
+                  <span>约 2 分钟</span>
+                  <span class="meta-dot">·</span>
+                  <span>选项顺序每次打乱</span>
+                </div>
+              </div>
+              <div class="quiz-cta-side">
+                <div class="quiz-cta-ring" aria-hidden="true"><span>4</span><small>题</small></div>
+                <button type="button" class="btn btn-primary btn-lg js-open-quiz">
+                  <span>开始本章测试</span>
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                </button>
+              </div>
+            </section>
+          </article>
+          
+          <nav class="lesson-pager" aria-label="课程导航">
+            <a class="pager-link prev" href="../lessons/03.html"><span class="pager-kicker">← 上一课 · 第 3 课</span><span class="pager-title">进入 CameraDeviceClient</span></a>
+            <a class="pager-link next" href="../lessons/05.html"><span class="pager-kicker">下一课 · 第 5 课 →</span><span class="pager-title">RequestThread 与 prepare</span></a>
+          </nav>
+
+          <footer class="site-footer">
+            <p>Camera Framework 互动知识库 · 第 4 课《CaptureRequest 与请求队列》</p>
+            <p>技术基线：AIDL · metadata FMQ · HAL-managed buffer（<code>bufferId</code>）· 分支 <code>android-17.0.0_r2</code></p>
+          </footer>
+        </main>
+
+        
+        <aside class="rail rail-a" aria-label="本页目录">
+          <div class="rail-sticky">
+            <p class="rail-kicker">本页目录</p>
+            <nav class="toc" aria-label="章节导航">
+              <a class="toc-link" href="#s1">一句话</a>
+<a class="toc-link" href="#s2">CaptureRequest 里有什么</a>
+<a class="toc-link" href="#s3">两个队列</a>
+<a class="toc-link" href="#s4">关键：repeating 复用同一个对象</a>
+<a class="toc-link" href="#s5">InFlightRequest 为什么保存副本</a>
+<a class="toc-link" href="#s6">CaptureResultExtras 里到底有什么</a>
+<a class="toc-link" href="#s7">为什么复制 resultExtras 就够</a>
+<a class="toc-link" href="#s8">非核心（先知道有这回事）</a>
+<a class="toc-link" href="#s-quiz">本章测试</a>
+            </nav>
+            <div class="toc-progress">
+              <div class="toc-progress-row">
+                <span>阅读进度</span>
+                <span class="js-progress-text">0%</span>
+              </div>
+              <div class="mini-progress"><div class="js-progress-bar"></div></div>
+            </div>
+            <div class="rail-tip">
+              <strong>划词问 AI</strong>
+              <p>选中正文任意一段文字，点击浮出的「问 AI 助教」，让真实模型结合当前课解释。</p>
+            </div>
+          </div>
+        </aside>
+        
+        <aside class="rail rail-c" aria-label="研读面板">
+          <div class="rail-sticky">
+            <div class="study-panel">
+              <div class="panel-head">
+                <span class="panel-title">研读面板</span>
+                <span class="panel-lesson">04</span>
+              </div>
+              <div class="study-progress">
+                <div class="progress-ring js-progress-ring" style="--p:0">
+                  <span class="js-progress-text">0%</span>
+                </div>
+                <div class="study-progress-copy">
+                  <strong>本课阅读进度</strong>
+                  <p>读完再做测试，效果更好</p>
+                </div>
+              </div>
+              <div class="panel-block">
+                <h3>本页目录</h3>
+                <nav class="toc" aria-label="章节导航">
+                  <a class="toc-link" href="#s1">一句话</a>
+<a class="toc-link" href="#s2">CaptureRequest 里有什么</a>
+<a class="toc-link" href="#s3">两个队列</a>
+<a class="toc-link" href="#s4">关键：repeating 复用同一个对象</a>
+<a class="toc-link" href="#s5">InFlightRequest 为什么保存副本</a>
+<a class="toc-link" href="#s6">CaptureResultExtras 里到底有什么</a>
+<a class="toc-link" href="#s7">为什么复制 resultExtras 就够</a>
+<a class="toc-link" href="#s8">非核心（先知道有这回事）</a>
+<a class="toc-link" href="#s-quiz">本章测试</a>
+                </nav>
+              </div>
+              <div class="panel-block">
+        <h3>关键词 <span>点击查看</span></h3>
+        <div class="term-chip-list">
+          <button type="button" class="term-chip" data-open-term="capture-request">CaptureRequest</button>
+          <button type="button" class="term-chip" data-open-term="camera3-device">Camera3Device</button>
+          <button type="button" class="term-chip" data-open-term="surface-map">SurfaceMap</button>
+          <button type="button" class="term-chip" data-open-term="result-extras">CaptureResultExtras</button>
+          <button type="button" class="term-chip" data-open-term="request-id">requestId</button>
+          <button type="button" class="term-chip" data-open-term="frame-number">frameNumber</button>
+          <button type="button" class="term-chip" data-open-term="burst-id">burstId</button>
+          <button type="button" class="term-chip" data-open-term="hfr">HFR</button>
+        </div>
+      </div>
+              <div class="side-tip panel-tip">
+                <span class="side-tip-icon">✦</span>
+                <div>
+                  <strong>划词问 AI</strong>
+                  <p>选中正文任意文字，点浮出的「问 AI 助教」，真实模型会结合选中内容回答。</p>
+                </div>
+              </div>
+              <button type="button" class="btn btn-primary side-quiz-btn js-open-quiz">
+                <span>开始本章测试</span>
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </button>
+              <p class="panel-foot js-last-score">还没有测试记录</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+  
+  
+  <button type="button" class="selection-ai-btn" id="selectionAiBtn" aria-label="问 AI 助教">
+    <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
+    <span>问 AI 助教</span>
+  </button>
+
+  <div class="popover-backdrop" id="termBackdrop"></div>
+  <div class="term-popover" id="termPopover" role="dialog" aria-modal="false" aria-labelledby="termPopoverTitle">
+    <div class="popover-grab" aria-hidden="true"></div>
+    <button type="button" class="icon-btn popover-close" id="termPopoverClose" aria-label="关闭术语解释">
+      <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+    </button>
+    <div class="term-pop-cat" id="termPopoverCat"></div>
+    <h3 class="term-pop-title" id="termPopoverTitle"></h3>
+    <p class="term-pop-short" id="termPopoverShort"></p>
+    <ul class="term-pop-points" id="termPopoverPoints"></ul>
+    <div class="term-pop-related-wrap">
+      <span class="term-pop-related-label">相关术语</span>
+      <div class="term-pop-related" id="termPopoverRelated"></div>
+    </div>
+    <div class="term-pop-actions">
+      <a class="btn btn-primary btn-sm" id="termPopoverDetail" href="#">查看完整词条</a>
+      <button type="button" class="btn btn-soft btn-sm" id="termPopoverAsk">问 AI 助教</button>
+    </div>
+  </div>
+  
+  <div class="ai-backdrop" id="aiBackdrop"></div>
+  <aside class="ai-drawer" id="aiDrawer" role="dialog" aria-modal="true" aria-labelledby="aiDrawerTitle" aria-hidden="true">
+    <header class="ai-head">
+      <div class="ai-title">
+        <span class="ai-logo"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg></span>
+        <div class="ai-title-text">
+          <strong id="aiDrawerTitle">AI 助教</strong>
+          <span class="ai-mode-badge">真实模型 · 结合当前课与检索片段</span>
+        </div>
+      </div>
+      <div class="ai-head-actions">
+        <button type="button" class="ai-logout-btn" id="aiLogoutBtn" hidden title="退出 AI 登录">退出 AI</button>
+        <button type="button" class="icon-btn" id="aiClose" aria-label="关闭 AI 助教">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+    </header>
+    <div class="ai-context" id="aiContext"><span class="ctx-dot"></span><span id="aiContextText">AI 助教</span></div>
+    <div class="ai-quote" id="aiQuote" hidden>
+      <div class="ai-quote-label">引用选中内容</div>
+      <p class="ai-quote-text" id="aiQuoteText"></p>
+    </div>
+    <div class="ai-messages" id="aiMessages" aria-live="polite"></div>
+    <div class="ai-suggestions" id="aiSuggestions" aria-label="快捷追问"></div>
+    <form class="ai-form" id="aiForm" autocomplete="off">
+      <input type="text" class="ai-input" id="aiInput" placeholder="继续追问…" aria-label="向 AI 助教提问" maxlength="300">
+      <button type="submit" class="ai-send" id="aiSend" aria-label="发送" disabled>
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+      </button>
+    </form>
+    <div class="ai-auth-gate" id="aiAuthGate" hidden>
+      <div class="ai-auth-card">
+        <span class="ai-auth-icon" aria-hidden="true"><svg class="icon"><use href="#i-spark"></use></svg></span>
+        <strong>使用 AI 助教需要访问口令</strong>
+        <p>课程阅读与章节测试可直接使用；AI 问答需要先输入访问口令，登录状态会保存在当前浏览器。</p>
+        <form class="ai-auth-form" id="aiAuthForm" autocomplete="off">
+          <input type="password" class="ai-auth-input" id="aiAuthInput" name="passcode" placeholder="请输入访问口令" aria-label="访问口令" autocomplete="current-password" maxlength="256" required>
+          <div class="ai-auth-error" id="aiAuthError" role="alert" hidden></div>
+          <button type="submit" class="btn btn-primary ai-auth-submit" id="aiAuthSubmit">解锁 AI 助教</button>
+          <button type="button" class="btn btn-ghost btn-sm ai-auth-cancel" id="aiAuthCancel">暂不使用</button>
+        </form>
+      </div>
+    </div>
+    <p class="ai-footnote">回答由后端调用 OpenCode Go 模型并结合检索到的课程片段生成；请以课程正文与源码为准。</p>
+  </aside>
+
+  <div class="modal-backdrop" id="quizBackdrop"></div>
+  <section class="quiz-modal" id="quizModal" role="dialog" aria-modal="true" aria-labelledby="quizTitle" aria-hidden="true">
+    <header class="quiz-head">
+      <div class="quiz-head-main">
+        <div class="quiz-head-title" id="quizTitle">章节测试</div>
+        <div class="quiz-head-sub" id="quizHeadSub">单选 + 判断 · 提交后立即看解析</div>
+      </div>
+      <div class="quiz-head-right">
+        <span class="quiz-progress-label" id="quizProgressLabel">1 / 4</span>
+        <button type="button" class="icon-btn" id="quizClose" aria-label="关闭章节测试">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="quiz-progress-track" id="quizProgressTrack"><div class="quiz-progress-fill" id="quizProgressFill"></div></div>
+    </header>
+    <div class="quiz-body" id="quizBody"></div>
+  </section>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="../assets/glossary.js"></script>
+  <script src="../assets/course.js"></script>
+  <script>window.CFW_PAGE = {"page":"lesson","lessonId":"04","lessonLabel":"第 4 课","lessonTitle":"CaptureRequest 与请求队列","duration":8,"quiz":{"questions":[{"id":"q1","type":"judge","tag":"core","priorQuote":null,"prompt":"判断：\u003ccode>RequestThread\u003c/code> 每轮从 \u003ccode>mRepeatingRequests\u003c/code> 取出同一个 \u003ccode>CaptureRequest\u003c/code> 时会复用这个对象；虽然 \u003ccode>mResultExtras.frameNumber\u003c/code> 每轮被覆盖，但已登记的 \u003ccode>InFlightRequest\u003c/code> 保存的是按值传入的副本，所以旧帧的账本不会被改掉。","options":["对","错"],"answer":0,"explanation":"repeating 循环复用同一个 \u003ccode>CaptureRequest\u003c/code> 对象，不会每轮新建，\u003ccode>requestId\u003c/code> 不变，但每帧出队时分配新的 \u003ccode>frameNumber\u003c/code> 并覆盖 \u003ccode>mResultExtras.frameNumber\u003c/code>，\u003ccode>mRequestTimeNs\u003c/code> 也会更新。\u003ccode>registerInFlight()\u003c/code> 按值传入 \u003ccode>CaptureResultExtras\u003c/code>，\u003ccode>InFlightRequest\u003c/code> 保存提交那一刻的快照，因此旧帧账本里的 \u003ccode>resultExtras\u003c/code> 不会被下一轮改写。"},{"id":"q2","type":"single","tag":"core","priorQuote":null,"prompt":"关于 \u003ccode>mRequestQueue\u003c/code>、\u003ccode>mRepeatingRequests\u003c/code> 以及出队时的动作，下列哪句最准确？","options":["\u003ccode>setRepeatingRequests()\u003c/code> 把请求追加到 \u003ccode>mRequestQueue\u003c/code> 尾部并按旧顺序排队；\u003ccode>queueRequestList()\u003c/code> 替换 \u003ccode>mRepeatingRequests\u003c/code> 的全部内容并清空旧模板，两者名称只是历史遗留，实际语义经常互换。","请求一进入 \u003ccode>mRequestQueue\u003c/code> 就分配 \u003ccode>frameNumber\u003c/code> 并写入账本；repeating 请求只在第一轮分配一次，后续循环复用同一个帧号和同一条账本项，不再递增，因此旧帧也能直接用新帧的编号，旧帧的账本项也会被新编号覆盖，无需重新登记。","\u003ccode>waitForNextRequestLocked()\u003c/code> 在 \u003ccode>mRequestQueue\u003c/code> 为空时从 repeating 展开：第一项作为本次请求，其余插入 \u003ccode>mRequestQueue\u003c/code>；每取出一项才分配 \u003ccode>frameNumber = mFrameNumber++\u003c/code>。","repeating 每轮都会重新 new 一个 \u003ccode>CaptureRequest\u003c/code> 并重置所有字段，所以 \u003ccode>requestId\u003c/code> 和 \u003ccode>frameNumber\u003c/code> 每轮都会变化，旧请求对象被释放且不再复用，只有 \u003ccode>mRepeatingRequests\u003c/code> 里的模板指针保持不变，每轮都从它新建对象。"],"answer":2,"explanation":"\u003ccode>queueRequestList()\u003c/code> 把请求追加到 \u003ccode>mRequestQueue\u003c/code>，\u003ccode>setRepeatingRequests()\u003c/code> 替换 \u003ccode>mRepeatingRequests\u003c/code>，两者职责不能互换。\u003ccode>waitForNextRequestLocked()\u003c/code> 在 \u003ccode>mRequestQueue\u003c/code> 为空时取 repeating 的第一项作为本次请求、把剩余项插入 \u003ccode>mRequestQueue\u003c/code>，每取出一项才分配 \u003ccode>frameNumber = mFrameNumber++\u003c/code>，所以 frameNumber 不是入队时就定好的。repeating 复用同一个对象而不是每轮 new，因此 \u003ccode>requestId\u003c/code> 不变、\u003ccode>frameNumber\u003c/code> 才逐帧变化。"},{"id":"q3","type":"single","tag":"trap","priorQuote":null,"prompt":"有同学认为 \u003ccode>CaptureResultExtras\u003c/code> 只是给 HAL 传 \u003ccode>frameNumber\u003c/code> 用的小结构。关于它的真实定位，下列哪句最准确？","options":["它随每个 HAL 请求一起下发，HAL 主要靠它里面的 \u003ccode>requestId\u003c/code>、\u003ccode>burstId\u003c/code>、trigger id 和 error stream 来把每一帧的请求与结果、错误一一对齐，框架不再另外保存，结果 metadata 里也不需要再覆盖这些字段。","它是 framework-internal、不发给 HAL 的对账信封：除 \u003ccode>requestId\u003c/code>/\u003ccode>burstId\u003c/code>/\u003ccode>frameNumber\u003c/code> 外，还带 trigger id、\u003ccode>partialResultCount\u003c/code>、错误流、readout 时间戳与已完成帧号提示等索引。","它只有 \u003ccode>frameNumber\u003c/code> 一个字段，其他如错误流、partial 计数、trigger id、已完成帧号提示和 readout 时间戳都存放在 \u003ccode>CaptureRequest\u003c/code> 或 App 的 settings 里，结果阶段再从那边读取，所以根本不需要这样的对账信封。","它由 App 在提交 request 时构造并填入，因此 App 可以用自定义字段覆盖框架生成的 \u003ccode>requestId\u003c/code>、\u003ccode>frameNumber\u003c/code>、\u003ccode>burstId\u003c/code> 和错误流信息，HAL 也会照着回传，框架只负责校验字段是否合法，App 也能自行决定是否覆盖。"],"answer":1,"explanation":"\u003ccode>CaptureResultExtras\u003c/code> 是 framework-internal 的“对账信封”，注释明确说它不发给 HAL，HAL 侧用 \u003ccode>frameNumber\u003c/code> 关联请求和结果。它除了 \u003ccode>requestId\u003c/code>、\u003ccode>burstId\u003c/code>、\u003ccode>frameNumber\u003c/code>，还包含 \u003ccode>afTriggerId\u003c/code>/\u003ccode>precaptureTriggerId\u003c/code>、\u003ccode>partialResultCount\u003c/code>、\u003ccode>errorStreamId\u003c/code>、\u003ccode>errorPhysicalCameraId\u003c/code>、last completed 帧号提示以及 readout 时间戳等；框架会用它在结果元数据里覆盖 \u003ccode>ANDROID_REQUEST_ID\u003c/code> 等字段，而不是由 App 随意构造。"},{"id":"q4","type":"single","tag":"prior","priorQuote":"你之前问过：\u003ccode>CaptureRequest.mResultExtras\u003c/code> 保存副本，为什么复制它就够？是不是主要为了 \u003ccode>frameNumber\u003c/code> 对账？","prompt":"接着你之前的问题：既然 \u003ccode>InFlightRequest\u003c/code> 只复制了 \u003ccode>resultExtras\u003c/code> 的副本，为什么这样对结果回传就够，而不必深拷贝整个 \u003ccode>CaptureRequest\u003c/code>？下列哪句最准确？","options":["不只是 \u003ccode>frameNumber\u003c/code>，\u003ccode>resultExtras\u003c/code> 还含 \u003ccode>requestId\u003c/code>/\u003ccode>burstId\u003c/code>、trigger、partial、错误流、readout 等结果索引；\u003ccode>InFlightRequest\u003c/code> 也按帧单独存了 buffer 计数、metadata/shutter 状态和 pending 暂存数据，其余大块字段不必复制。","因为 \u003ccode>CaptureRequest\u003c/code> 除 \u003ccode>resultExtras\u003c/code> 外的字段在结果阶段全都用不到：输出流对象、输入 buffer 记录和 settings 都不会参与结果回传、错误归属或对账流程，复制了也只是浪费内存，所以结果阶段从不读取原请求；而且重复提交时这些字段即使被改写，也不会影响已经登记的在途请求，因为框架根本不保存每帧状态。","因为 \u003ccode>InFlightRequest\u003c/code> 实际保存的是指向原 \u003ccode>CaptureRequest\u003c/code> 的引用，只对 \u003ccode>resultExtras\u003c/code> 单独做了一次拷贝，其他字段等到结果回传时再回原对象读取，因此不会读到新值，也无需额外保存每帧状态，因为 repeating 每轮虽然复用同一个对象，但下一轮只会在旧帧回调完成之后才修改这些字段，时序上保证安全。","因为真正需要防覆盖的只有 \u003ccode>frameNumber\u003c/code> 一个字段，其他如 \u003ccode>requestId\u003c/code>/\u003ccode>burstId\u003c/code>/trigger/partial/readout 要么每轮不变，要么在旧帧回调里用不到，无需保存也足够对账，\u003ccode>InFlightRequest\u003c/code> 只保存这一个副本即可，其余状态都由框架在结果到达时从 metadata 现算。"],"answer":0,"explanation":"结果回传时 \u003ccode>resultExtras\u003c/code> 是与 App 对账的那一小包索引，不只是 \u003ccode>frameNumber\u003c/code>，所以必须按帧保存快照，避免被下一轮 repeating 覆盖。\u003ccode>InFlightRequest\u003c/code> 还把每帧需要的其他状态单独存了下来：\u003ccode>numBuffersLeft\u003c/code>、\u003ccode>haveResultMetadata\u003c/code>/\u003ccode>shutterTimestamp\u003c/code>、\u003ccode>pendingMetadata\u003c/code>/\u003ccode>collectedPartialResult\u003c/code>、\u003ccode>pendingOutputBuffers\u003c/code>、\u003ccode>hasInputBuffer\u003c/code>/\u003ccode>hasCallback\u003c/code>、\u003ccode>stillCapture\u003c/code>/\u003ccode>zslCapture\u003c/code>、\u003ccode>outputSurfaces\u003c/code>/\u003ccode>transform\u003c/code> 以及时长信息等。\u003ccode>CaptureRequest\u003c/code> 里的大块字段不需要每帧复制：\u003ccode>mSettingsList\u003c/code> 已经序列化给 HAL，\u003ccode>mOutputStreams\u003c/code> 是共享流对象，\u003ccode>mInputBuffer\u003c/code> 只在请求阶段使用，所以复制 \u003ccode>resultExtras\u003c/code> 加这些独立状态就够了。"}]},"tags":{"core":{"label":"本章核心","className":"tag-core"},"prior":{"label":"你之前的提问","className":"tag-prior"},"trap":{"label":"易错点","className":"tag-trap"}}};</script>
+  <script src="../assets/common.js"></script>
+  <script src="../assets/lesson.js"></script>
+</body>
+</html>
