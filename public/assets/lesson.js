@@ -435,7 +435,8 @@
     busy: false,
     abortController: null,
     suggestions: [],
-    sessionId: ''
+    sessionId: '',
+    activeTyping: null
   };
 
   let aiAuthenticated = false;
@@ -671,10 +672,25 @@
     };
   }
   function buildAiRequestPayload() {
+    const picked = [];
+    let total = 0;
+    const maxTotal = 17500;
+    const maxItem = 3800;
+    for (let i = aiState.messages.length - 1; i >= 0 && picked.length < 16; i--) {
+      const msg = aiState.messages[i];
+      if (!msg || typeof msg.content !== 'string') continue;
+      let content = msg.content.trim();
+      if (!content) continue;
+      if (content.length > maxItem) content = content.slice(0, maxItem - 1) + '…';
+      if (total + content.length > maxTotal) break;
+      picked.unshift({ role: msg.role, content });
+      total += content.length;
+    }
+    while (picked.length && picked[0].role !== 'user') picked.shift();
     const payload = {
       lessonId: LESSON_ID,
       mode: aiState.mode,
-      messages: aiState.messages.slice(-16),
+      messages: picked,
       aiSessionId: aiState.sessionId
     };
     if (aiState.selection) payload.selection = aiState.selection;
@@ -702,9 +718,11 @@
     if (!aiState.open || aiState.busy) return;
     setAiBusy(true);
     const typingEl = appendAiMessage('assistant', '', true);
+    aiState.activeTyping = typingEl;
     const controller = new AbortController();
     aiState.abortController = controller;
     let full = '';
+    let pendingSources = [];
     let finished = false;
     try {
       const res = await fetch('/api/ai/chat', {
@@ -758,6 +776,7 @@
             if (bubble) bubble.textContent = full;
             if (stick) scrollAiToBottom();
           } else if (evt.type === 'sources') {
+            pendingSources = Array.isArray(evt.sources) ? evt.sources : [];
             renderAiSources(typingEl, evt.sources);
           } else if (evt.type === 'done') {
             done = true;
@@ -774,7 +793,8 @@
         bubble.classList.remove('is-streaming');
         bubble.innerHTML = renderAiMarkdown(full);
       }
-      aiState.messages.push({ role: 'assistant', content: full });
+      aiState.messages.push({ role: 'assistant', content: full, sources: pendingSources });
+      if (aiState.activeTyping === typingEl) aiState.activeTyping = null;
       finished = true;
       setAiBusy(false);
       aiState.abortController = null;
@@ -783,6 +803,7 @@
       if (controller.signal.aborted || aiState.abortController !== controller) return;
       if (!typingEl.isConnected) return;
       if (typingEl) typingEl.remove();
+      if (aiState.activeTyping === typingEl) aiState.activeTyping = null;
       aiState.abortController = null;
       setAiBusy(false);
       if (err && err.authRequired) {
@@ -819,9 +840,34 @@
     if (quizState.open) closeQuiz({ keepScrollLock: true });
     if (termState.open) closeTermPopover();
     hideSelectionButton();
+
+    const hasThread = aiState.messages.length > 0 && aiMessages.children.length > 0;
+
+    // 点击常驻「AI 助教」且已有对话：只重新打开抽屉，原对话与上下文全部保留
+    if (idle && hasThread) {
+      aiState.open = true;
+      aiDrawer.classList.add('is-open');
+      aiBackdrop.classList.add('is-open');
+      aiDrawer.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('no-scroll');
+      hideAiAuthGate();
+      updateAiSendState();
+      aiMessages.scrollTop = aiMessages.scrollHeight;
+      window.setTimeout(() => {
+        if (!aiState.open || isMobile() || !aiInput) return;
+        if (aiAuthGate && !aiAuthGate.hidden) return;
+        try { aiInput.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+      }, 260);
+      return;
+    }
+
     if (aiState.abortController) {
       try { aiState.abortController.abort(); } catch (err) { /* ignore */ }
     }
+    if (aiState.activeTyping && aiState.activeTyping.isConnected) {
+      aiState.activeTyping.remove();
+    }
+    aiState.activeTyping = null;
     aiState.abortController = null;
     aiState.busy = false;
     aiState.open = true;
@@ -829,11 +875,14 @@
     aiState.selection = opts.selectionText || '';
     aiState.topicId = opts.topicId || null;
     aiState.reviewData = opts.reviewData || null;
-    aiState.messages = [];
-    aiState.sessionId = (window.crypto && typeof window.crypto.randomUUID === 'function')
-      ? window.crypto.randomUUID()
-      : 'cfw-' + Date.now() + '-' + Math.random().toString(36).slice(2);
-    aiMessages.innerHTML = '';
+
+    if (!hasThread) {
+      aiState.messages = [];
+      aiState.sessionId = (window.crypto && typeof window.crypto.randomUUID === 'function')
+        ? window.crypto.randomUUID()
+        : 'cfw-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      aiMessages.innerHTML = '';
+    }
     if (aiInput) aiInput.value = '';
 
     let initialQuestion = '';
@@ -901,21 +950,13 @@
 
   function closeAI() {
     if (!aiState.open && !aiDrawer.classList.contains('is-open')) return;
-    const controller = aiState.abortController;
     aiState.open = false;
-    aiState.abortController = null;
-    aiState.busy = false;
-    if (controller) {
-      try { controller.abort(); } catch (err) { /* ignore */ }
-    }
     hideAiAuthGate();
     aiDrawer.classList.remove('is-open');
     aiBackdrop.classList.remove('is-open');
     aiDrawer.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('no-scroll');
-    window.setTimeout(() => {
-      if (!aiState.open) aiMessages.innerHTML = '';
-    }, 320);
+    // 不中止请求、不清空消息：再次打开时保留上次对话（流式回复可继续完成）
   }
 
   function bindAI() {
