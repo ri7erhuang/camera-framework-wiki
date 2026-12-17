@@ -2,6 +2,8 @@
 
 把 `~/Documents/notes/camera-framework` 的 0～10 课做成可交互的知识网站：三种阅读风格、46 个术语、章节测试、轻量检索 + 真实 AI 助教；公网经 Cloudflare Tunnel 发布。代码、知识库原始资料、课程内容与 AI 索引统一维护在本目录。
 
+仓库：<https://github.com/ri7erhuang/camera-framework-wiki>
+
 ## 访问与登录
 
 - 公网：`https://cfw.ri7er.cn/`（Cloudflare Tunnel → 本机 `127.0.0.1:8899`）
