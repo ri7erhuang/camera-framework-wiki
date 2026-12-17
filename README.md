@@ -37,7 +37,7 @@ systemctl --user restart camera-framework-wiki.service
 
 ## 电路实验板（Circuit Lab）
 
-- 在线：<https://cfw.ri7er.cn/circuit/index.html>（也可访问 `/circuit/`）；旧地址 `https://cfw-sim.ri7er.cn/circuit/index.html` 会自动跳转到新地址。
+- 在线：<https://cfw.ri7er.cn/circuit/index.html>（也可访问 `/circuit/`）。
 - 与知识库整合：首页「互动实验」卡片和顶栏「电路实验板」入口；统一顶栏支持 **A 纸感 / B 卡片 / C 夜读** 三套风格切换，与主站共用 `localStorage`（`cfw_style`）和 URL `?style=a|b|c`，顶栏可返回知识库；模拟页自带的旧 5 套配色已替换为主站三风格。
 - 源码：`circuit/index.html`（单文件自包含的确定性离散事件模拟器，内核与 UI 仍在一个文件）；说明与自测见 `circuit/README.md`；`build.mjs` 构建时复制到 `public/circuit/index.html`。
 - 主要能力：4 个预置实验、单步 / 播放 / 回退重放、capture / repeating / burst、三色数据流（metadata / buffer / callback）、乱序返回、FMQ 回退、故障注入、disconnect 收尾与探针读数。

@@ -21,7 +21,7 @@ Camera Framework 请求链路的**确定性离散事件模拟器**，做成一�
 
 ## 怎么打开
 
-- 在线（推荐）：`https://cfw.ri7er.cn/circuit/index.html`（旧地址 `https://cfw-sim.ri7er.cn/circuit/index.html` 会自动跳转到这里）
+- 在线（推荐）：`https://cfw.ri7er.cn/circuit/index.html`
 - 本地：也可直接用桌面或手机浏览器打开 `index.html`（`file://` 可用，不需要构建或联网；顶栏返回链接在站点内才有效）
 
 - 桌面：整块电路板一屏可见；账本台与探针并排，事件日志在下方。
