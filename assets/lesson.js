@@ -359,10 +359,29 @@
       if (aiState.open) return;
       window.setTimeout(handleSelectionChange, 180);
     }, { passive: true });
+    let lastSelectionActivation = 0;
+    function activateSelectionAi() {
+      if (aiState.open) return;
+      const now = Date.now();
+      if (now - lastSelectionActivation < 350) return;
+      lastSelectionActivation = now;
+      const text = pendingSelection;
+      selectionBtnActive = false;
+      hideSelectionButton();
+      const sel = window.getSelection ? window.getSelection() : null;
+      if (sel && sel.removeAllRanges) {
+        try { sel.removeAllRanges(); } catch (err) { /* ignore */ }
+      }
+      if (!text) return;
+      openAI({ mode: 'selection', selectionText: text });
+    }
     selectionBtn.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse') e.preventDefault();
+      if (typeof e.button === 'number' && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
       selectionBtnActive = true;
       window.clearTimeout(selectionHideTimer);
+      activateSelectionAi();
     });
     window.addEventListener('pointerup', () => {
       if (!selectionBtnActive) return;
@@ -376,15 +395,7 @@
     selectionBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const text = pendingSelection;
-      selectionBtnActive = false;
-      hideSelectionButton();
-      const sel = window.getSelection ? window.getSelection() : null;
-      if (sel && sel.removeAllRanges) {
-        try { sel.removeAllRanges(); } catch (err) { /* ignore */ }
-      }
-      if (!text) return;
-      openAI({ mode: 'selection', selectionText: text });
+      activateSelectionAi();
     });
   }
 
@@ -869,6 +880,7 @@
     requestAi();
     window.setTimeout(() => {
       if (!aiState.open || isMobile() || !aiInput) return;
+      if (aiAuthGate && !aiAuthGate.hidden) return;
       try { aiInput.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
     }, 280);
   }
