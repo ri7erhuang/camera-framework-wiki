@@ -201,6 +201,11 @@ function styleSwitch() {
         </div>`;
 }
 
+function circuitLink(depth) {
+  const href = depth === 2 ? '../circuit/index.html' : 'circuit/index.html';
+  return `<a class="top-circuit-link" href="${href}" title="打开电路实验板"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg><span>电路<span class="hide-mobile">实验板</span></span></a>`;
+}
+
 function brand(homeHref) {
   return `
         <a class="brand" href="${homeHref}" aria-label="Camera Framework 互动知识库首页">
@@ -222,6 +227,7 @@ function topbarHome() {
         <span class="lesson-crumb">0～10 课 · 一条 request 的生命周期</span>
       </div>
       <div class="topbar-actions">
+        ${circuitLink(1)}
         ${styleSwitch()}
       </div>
     </div>
@@ -593,6 +599,7 @@ function buildLessonPage(lesson) {
         <span class="lesson-crumb">${esc(lesson.title)}</span>
       </div>
       <div class="topbar-actions">
+        ${circuitLink(2)}
         ${styleSwitch()}
         <button type="button" class="top-quiz-btn js-open-quiz" id="topQuizBtn" aria-label="打开本章测试">
           <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
@@ -778,6 +785,42 @@ function buildHomePage() {
       </aside>
     </section>
 
+    <section class="home-section home-lab-section" id="circuit-lab">
+      <div class="home-lab-card">
+        <div class="home-lab-copy">
+          <p class="home-kicker">INTERACTIVE LAB · 电路实验板</p>
+          <h2>把一条 request 放上电路板，单步跑一遍</h2>
+          <p class="home-lab-deck">配合课程使用的交互模拟器：控制请求类型、返回顺序、FMQ 回退与故障注入，沿着 metadata、buffer、callback 三条流看每一步的载荷、编号对账与最终放行。</p>
+          <div class="home-lab-tags">
+            <span>单步 / 播放 / 回退重放</span>
+            <span>三色数据流</span>
+            <span>乱序返回 · 故障注入</span>
+            <span>FMQ 回退 · disconnect 收尾</span>
+          </div>
+          <div class="home-lab-actions">
+            <a class="btn btn-primary btn-lg" href="circuit/index.html">打开电路实验板 <span aria-hidden="true">→</span></a>
+            <span class="home-lab-note">与本站共用 纸感 / 卡片 / 夜读 三套风格</span>
+          </div>
+        </div>
+        <div class="home-lab-visual" aria-hidden="true">
+          <div class="lab-board">
+            <div class="lab-lanes">
+              <span class="lab-lane lab-lane-meta"><i></i><b>metadata</b><small>FMQ / binder 内联</small></span>
+              <span class="lab-lane lab-lane-buffer"><i></i><b>buffer</b><small>bufferId → handle</small></span>
+              <span class="lab-lane lab-lane-callback"><i></i><b>callback</b><small>shutter / result</small></span>
+            </div>
+            <div class="lab-steps">
+              <span><b>01</b>App 提交</span>
+              <span><b>02</b>Client 翻译</span>
+              <span><b>03</b>RequestThread 调度</span>
+              <span><b>04</b>HAL 处理 &amp; 归还</span>
+              <span><b>05</b>账本对账放行</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="home-section" id="course-path">
       <div class="home-section-head">
         <div>
@@ -879,6 +922,7 @@ function buildTermPage(tid) {
         <span class="lesson-crumb">${esc(t.name)}</span>
       </div>
       <div class="topbar-actions">
+        ${circuitLink(2)}
         ${styleSwitch()}
         <a class="term-back-btn" id="topbarBackLink" href="${lessonHrefTop}">
           <span aria-hidden="true">←</span><span class="hide-mobile">返回</span><span>${esc(lesson.label)}</span>
@@ -1021,6 +1065,11 @@ function main() {
   fs.mkdirSync(path.join(PUBLIC, 'lessons'), { recursive: true });
   fs.mkdirSync(path.join(PUBLIC, 'terms'), { recursive: true });
   fs.mkdirSync(DATA, { recursive: true });
+
+  const circuitSource = path.join(ROOT, 'circuit', 'index.html');
+  if (!fs.existsSync(circuitSource)) throw new Error('缺少电路实验板源文件：' + circuitSource);
+  fs.mkdirSync(path.join(PUBLIC, 'circuit'), { recursive: true });
+  fs.copyFileSync(circuitSource, path.join(PUBLIC, 'circuit', 'index.html'));
 
   for (const l of meta) {
     writeFile(`lessons/${l.id}.html`, buildLessonPage(l));
@@ -1165,7 +1214,7 @@ function main() {
     'utf8'
   );
 
-  console.log(`\nbuilt ${meta.length} lessons, ${order.length} terms, ${Object.values(quizzes).reduce((s, q) => s + q.questions.length, 0)} quiz questions, ${retrievalChunks.length} retrieval chunks -> ${PUBLIC}`);
+  console.log(`\nbuilt ${meta.length} lessons, ${order.length} terms, ${Object.values(quizzes).reduce((s, q) => s + q.questions.length, 0)} quiz questions, ${retrievalChunks.length} retrieval chunks, circuit page -> ${PUBLIC}`);
 }
 
 main();

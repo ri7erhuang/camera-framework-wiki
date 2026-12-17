@@ -1,0 +1,3566 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-style="a">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" id="themeColorMeta" content="#f6f2ea">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<title>CFW 电路实验板 · Camera Framework 请求链路模拟器</title>
+<script>
+(function () {
+  var allowed = ['a', 'b', 'c'];
+  var chosen = null;
+  function readStored(raw) {
+    if (!raw) return null;
+    try {
+      var parsed = JSON.parse(raw);
+      return typeof parsed === 'string' ? parsed : null;
+    } catch (e) {
+      return raw;
+    }
+  }
+  try {
+    var q = new URLSearchParams(window.location.search).get('style');
+    if (q && allowed.indexOf(q) >= 0) {
+      chosen = q;
+      localStorage.setItem('cfw_style', JSON.stringify(q));
+    } else {
+      var saved = readStored(localStorage.getItem('cfw_style'));
+      if (saved && allowed.indexOf(saved) >= 0) chosen = saved;
+    }
+  } catch (e) {}
+  document.documentElement.setAttribute('data-style', chosen || 'a');
+})();
+</script>
+<style>
+/* ============================================================
+   CFW 电路实验板 · 样式
+   视觉：深绿 PCB + 金色丝印 + 三色导线（metadata 青 / buffer 绿 / callback 橙）
+   ============================================================ */
+:root{
+  color-scheme: dark;
+  /* 文字与中性色 */
+  --ink:#e9f3ef;
+  --ink-strong:#f4fbf8;
+  --text-soft:#cfe5dc;
+  --text-soft-2:#d6e6e0;
+  --muted:#93aea5;
+  --dim:#607b73;
+  --ok-ink:#b7f5cf;
+  --warn-ink:#ffd39e;
+  --bad-ink:#ffb3b3;
+  --glint-rgb:255,255,255;
+  --glow-rgb:255,255,255;
+  /* 强调色 */
+  --gold:#e6c068;
+  --gold-dim:#a98a45;
+  --accent-rgb:230,192,104;
+  --accent-ink:#ffe9bd;
+  --accent-strong:#ffe6a6;
+  --violet-ink:#d9c9ff;
+  /* 三条流 */
+  --meta:#4dd6ff;      --meta-rgb:77,214,255;   --meta-ink:#c9f3ff;     --meta-dash:#dcf7ff;
+  --buffer:#5ee08a;    --buffer-rgb:94,224,138; --buffer-ink:#c9ffe0;  --buffer-dash:#d6ffe4;
+  --callback:#ffb35c;  --callback-rgb:255,179,92; --callback-ink:#ffe0bd; --callback-dash:#ffe7c8;
+  --red:#ff6b6b;       --red-rgb:255,107,107;   --red-ink:#ffc9c9;
+  --violet:#bfa8ff;    --violet-rgb:191,168,255; --violet-dash:#eee4ff;
+  /* 叠加底色（RGB 三元组） */
+  --tint-rgb:255,255,255;
+  --shade-rgb:0,0,0;
+  --panel-a-rgb:19,40,35;
+  --panel-b-rgb:12,26,23;
+  --chip-a-rgb:23,48,41;
+  --chip-b-rgb:14,31,27;
+  --chip-c-rgb:11,25,22;
+  --well-rgb:6,16,13;
+  --flow-rgb:5,17,13;
+  --log-rgb:9,21,18;
+  /* 表面与板面 */
+  --body-bg:
+    radial-gradient(900px 500px at 15% -10%, rgba(35,96,80,.35), transparent 60%),
+    radial-gradient(700px 500px at 100% 0%, rgba(80,60,20,.22), transparent 55%),
+    linear-gradient(180deg,#07110e 0%, #060d0b 100%);
+  --panel-bg:linear-gradient(180deg, rgba(19,40,35,.92), rgba(12,26,23,.94));
+  --chip-grad:linear-gradient(165deg, #173029 0%, #0e1f1b 60%, #0b1916 100%);
+  --input-bg:#0b1916;
+  --preset-active-bg:linear-gradient(180deg, rgba(52,45,22,.55), rgba(17,34,29,.9));
+  --frame-card-bg:linear-gradient(175deg, rgba(17,36,31,.95), rgba(8,19,16,.95));
+  --log-entry-bg:rgba(9,21,18,.55);
+  --board-bg:
+    radial-gradient(circle at 1px 1px, rgba(var(--accent-rgb),.17) 1px, transparent 1.5px) 0 0 / 22px 22px,
+    repeating-linear-gradient(0deg, rgba(var(--accent-rgb),.045) 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(90deg, rgba(var(--accent-rgb),.045) 0 1px, transparent 1px 44px),
+    radial-gradient(ellipse at 24% 6%, #17392f 0%, #0d251f 46%, #081a15 100%);
+  --board-border:rgba(var(--accent-rgb),.38);
+  --board-shadow:
+    inset 0 0 0 5px #0a1915,
+    inset 0 0 0 6px rgba(var(--accent-rgb),.18),
+    inset 0 0 60px rgba(var(--shade-rgb),.35),
+    0 14px 34px rgba(var(--shade-rgb),.42);
+  --board-silk:rgba(var(--accent-rgb),.55);
+  --screw-bg:radial-gradient(circle at 35% 35%, #2a3a35 0 25%, #06100d 60%);
+  --screw-ring:rgba(var(--accent-rgb),.5);
+  --wire-halo:#04100c;
+  --flow-bg:rgba(5,17,13,.95);
+  --flow-border:rgba(var(--tint-rgb),.16);
+  --flow-shadow:0 8px 20px rgba(var(--shade-rgb),.5), 0 0 0 1px rgba(var(--shade-rgb),.35);
+  --flow-main:#f4fffa;
+  --flow-sub:#a6beb6;
+  /* 控件与状态灯 */
+  --btn-primary-bg:linear-gradient(180deg,#f0d27f,#c9a24d);
+  --btn-primary-hover:linear-gradient(180deg,#f6dc95,#d4ad58);
+  --btn-primary-border:#f6dc95;
+  --btn-primary-color:#1b1608;
+  --btn-play-bg:linear-gradient(180deg,#1d4e5d,#123540);
+  --btn-play-border:rgba(var(--meta-rgb),.5);
+  --btn-play-color:#d7f5ff;
+  --btn-play-active-bg:linear-gradient(180deg,#5a2f22,#3d1f16);
+  --btn-play-active-border:rgba(var(--callback-rgb),.55);
+  --btn-play-active-color:#ffe0bd;
+  --current-border:#ffe6a6;
+  --current-glow-border:#ffe9b5;
+  --badge-bg:linear-gradient(180deg,#ffe7ad,#d9b45b);
+  --badge-border:#ffefc4;
+  --badge-color:#0a1712;
+  --lamp-off-bg:radial-gradient(circle at 36% 30%, #2a3d37, #14231f 62%, #0b1613);
+  --lamp-off-border:#33463f;
+  --led-off-bg:#1d2c27;
+  --led-off-border:#31463f;
+  --dot-off-bg:#1b2b26;
+  --dot-off-border:#2e423b;
+  --fmq-bar-bg:#0a1613;
+  --line:rgba(var(--accent-rgb),.24);
+  --line2:rgba(var(--tint-rgb),.08);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+/* ============================================================
+   统一样式（与 cfw.ri7er.cn 同步）：A 纸感文档 / B 卡片工作台 / C 夜读双栏
+   html[data-style="a|b|c"]，localStorage 键 cfw_style，URL ?style=a|b|c
+   ============================================================ */
+html[data-style="a"]{
+  color-scheme: light;
+  --ink:#26231e;
+  --ink-strong:#17130d;
+  --text-soft:#484239;
+  --text-soft-2:#453e35;
+  --muted:#6f675a;
+  --dim:#958b7c;
+  --ok-ink:#217a4b;
+  --warn-ink:#92400e;
+  --bad-ink:#9b2424;
+  --glint-rgb:255,255,255;
+  --glow-rgb:180,83,9;
+  --gold:#b45309;
+  --gold-dim:#92400e;
+  --accent-rgb:180,83,9;
+  --accent-ink:#7c2d12;
+  --accent-strong:#92400e;
+  --violet-ink:#5b21b6;
+  --meta:#0e7490;      --meta-rgb:14,116,144;    --meta-ink:#155e75;     --meta-dash:#cffafe;
+  --buffer:#0f766e;    --buffer-rgb:15,118,110;  --buffer-ink:#115e59;   --buffer-bright:#14b8a6; --buffer-dash:#ccfbf1;
+  --callback:#c2410c;  --callback-rgb:194,65,12; --callback-ink:#9a3412; --callback-dash:#ffedd5;
+  --red:#b42318;       --red-rgb:180,35,24;      --red-ink:#991b1b;
+  --violet:#7c3aed;    --violet-rgb:124,58,237;  --violet-dash:#ede9fe;
+  --tint-rgb:61,52,39;
+  --shade-rgb:61,45,25;
+  --panel-a-rgb:255,253,248;
+  --panel-b-rgb:246,242,234;
+  --chip-a-rgb:255,253,248;
+  --chip-b-rgb:251,246,236;
+  --chip-c-rgb:244,237,225;
+  --well-rgb:239,232,220;
+  --flow-rgb:255,253,248;
+  --log-rgb:255,253,248;
+  --body-bg:
+    radial-gradient(900px 500px at 15% -10%, rgba(188,116,56,.13), transparent 60%),
+    radial-gradient(700px 500px at 100% 0%, rgba(15,107,99,.08), transparent 55%),
+    linear-gradient(180deg,#f6f2ea 0%, #efe9df 100%);
+  --panel-bg:linear-gradient(180deg, rgba(255,253,248,.97), rgba(247,242,234,.97));
+  --chip-grad:linear-gradient(165deg, #fffdf8 0%, #faf5ec 60%, #f2eadc 100%);
+  --input-bg:#fffdf8;
+  --preset-active-bg:linear-gradient(180deg, rgba(247,225,199,.85), rgba(255,251,245,.95));
+  --frame-card-bg:linear-gradient(175deg, rgba(255,253,248,.98), rgba(249,244,235,.98));
+  --log-entry-bg:rgba(255,253,248,.62);
+  --board-bg:
+    radial-gradient(circle at 1px 1px, rgba(180,83,9,.15) 1px, transparent 1.5px) 0 0 / 22px 22px,
+    repeating-linear-gradient(0deg, rgba(180,83,9,.045) 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(90deg, rgba(180,83,9,.045) 0 1px, transparent 1px 44px),
+    radial-gradient(ellipse at 24% 6%, #fffaf1 0%, #f4ebdc 46%, #e9decb 100%);
+  --board-border:rgba(180,83,9,.36);
+  --board-shadow:
+    inset 0 0 0 5px #f8f1e4,
+    inset 0 0 0 6px rgba(180,83,9,.15),
+    inset 0 0 60px rgba(90,70,45,.08),
+    0 14px 34px rgba(70,50,30,.16);
+  --board-silk:rgba(180,83,9,.58);
+  --screw-bg:radial-gradient(circle at 35% 35%, #fffdf8 0 25%, #b8a98f 60%);
+  --screw-ring:rgba(180,83,9,.42);
+  --wire-halo:#fbf5eb;
+  --flow-bg:rgba(255,252,246,.98);
+  --flow-border:rgba(61,52,39,.22);
+  --flow-shadow:0 8px 20px rgba(60,45,25,.16), 0 0 0 1px rgba(60,45,25,.08);
+  --flow-main:#26231e;
+  --flow-sub:#6f675a;
+  --btn-primary-bg:linear-gradient(180deg,#c56a1a,#a0460d);
+  --btn-primary-hover:linear-gradient(180deg,#d27625,#af4e11);
+  --btn-primary-border:#e0a268;
+  --btn-primary-color:#fffaf2;
+  --btn-play-bg:linear-gradient(180deg,#e9f3f4,#d8e9eb);
+  --btn-play-border:rgba(var(--meta-rgb),.42);
+  --btn-play-color:#155e75;
+  --btn-play-active-bg:linear-gradient(180deg,#fde8c7,#f8d39d);
+  --btn-play-active-border:rgba(var(--callback-rgb),.5);
+  --btn-play-active-color:#9a3412;
+  --current-border:#b45309;
+  --current-glow-border:#d97706;
+  --badge-bg:linear-gradient(180deg,#d07a2c,#a35412);
+  --badge-border:#f0b27a;
+  --badge-color:#fffaf2;
+  --lamp-off-bg:radial-gradient(circle at 36% 30%, #fffdf7, #e8dfd0 62%, #cfc4b0);
+  --lamp-off-border:#b7a98f;
+  --led-off-bg:#ddd3c1;
+  --led-off-border:#a79b84;
+  --dot-off-bg:#ddd3c1;
+  --dot-off-border:#a79b84;
+  --fmq-bar-bg:#ece4d5;
+}
+html[data-style="b"]{
+  color-scheme: light;
+  --ink:#0f172a;
+  --ink-strong:#020617;
+  --text-soft:#354256;
+  --text-soft-2:#334155;
+  --muted:#64748b;
+  --dim:#94a3b8;
+  --ok-ink:#15803d;
+  --warn-ink:#b45309;
+  --bad-ink:#b91c1c;
+  --glint-rgb:255,255,255;
+  --glow-rgb:79,70,229;
+  --gold:#4f46e5;
+  --gold-dim:#4338ca;
+  --accent-rgb:79,70,229;
+  --accent-ink:#3730a3;
+  --accent-strong:#4338ca;
+  --violet-ink:#5b21b6;
+  --meta:#0284c7;      --meta-rgb:2,132,199;     --meta-ink:#075985;     --meta-dash:#e0f2fe;
+  --buffer:#059669;    --buffer-rgb:5,150,105;   --buffer-ink:#065f46;   --buffer-bright:#34d399; --buffer-dash:#d1fae5;
+  --callback:#d97706;  --callback-rgb:217,119,6; --callback-ink:#92400e; --callback-dash:#fef3c7;
+  --red:#dc2626;       --red-rgb:220,38,38;      --red-ink:#991b1b;
+  --violet:#7c3aed;    --violet-rgb:124,58,237;  --violet-dash:#ede9fe;
+  --tint-rgb:15,23,42;
+  --shade-rgb:15,23,42;
+  --panel-a-rgb:255,255,255;
+  --panel-b-rgb:246,248,253;
+  --chip-a-rgb:255,255,255;
+  --chip-b-rgb:248,250,255;
+  --chip-c-rgb:241,245,252;
+  --well-rgb:238,243,251;
+  --flow-rgb:255,255,255;
+  --log-rgb:255,255,255;
+  --body-bg:
+    radial-gradient(900px 500px at 92% -8%, rgba(99,102,241,.13), transparent 62%),
+    radial-gradient(700px 500px at 0% 42%, rgba(14,165,233,.07), transparent 60%),
+    linear-gradient(180deg,#f0f4fb 0%, #e8eef9 100%);
+  --panel-bg:linear-gradient(180deg, rgba(255,255,255,.98), rgba(247,249,255,.98));
+  --chip-grad:linear-gradient(165deg, #ffffff 0%, #f8faff 60%, #eff4fe 100%);
+  --input-bg:#ffffff;
+  --preset-active-bg:linear-gradient(180deg, rgba(224,231,255,.85), rgba(248,250,255,.96));
+  --frame-card-bg:linear-gradient(175deg, rgba(255,255,255,.99), rgba(246,249,255,.99));
+  --log-entry-bg:rgba(255,255,255,.66);
+  --board-bg:
+    radial-gradient(circle at 1px 1px, rgba(79,70,229,.14) 1px, transparent 1.5px) 0 0 / 22px 22px,
+    repeating-linear-gradient(0deg, rgba(79,70,229,.04) 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(90deg, rgba(79,70,229,.04) 0 1px, transparent 1px 44px),
+    radial-gradient(ellipse at 24% 6%, #ffffff 0%, #f2f6fd 46%, #e4ebf9 100%);
+  --board-border:rgba(79,70,229,.32);
+  --board-shadow:
+    inset 0 0 0 5px #f8faff,
+    inset 0 0 0 6px rgba(79,70,229,.14),
+    inset 0 0 60px rgba(15,23,42,.06),
+    0 14px 34px rgba(15,23,42,.14);
+  --board-silk:rgba(79,70,229,.58);
+  --screw-bg:radial-gradient(circle at 35% 35%, #ffffff 0 25%, #b7c3d9 60%);
+  --screw-ring:rgba(79,70,229,.4);
+  --wire-halo:#f8faff;
+  --flow-bg:rgba(255,255,255,.98);
+  --flow-border:rgba(15,23,42,.16);
+  --flow-shadow:0 8px 20px rgba(15,23,42,.14), 0 0 0 1px rgba(15,23,42,.06);
+  --flow-main:#0f172a;
+  --flow-sub:#64748b;
+  --btn-primary-bg:linear-gradient(180deg,#6366f1,#4338ca);
+  --btn-primary-hover:linear-gradient(180deg,#7376f5,#4f46e5);
+  --btn-primary-border:#a5b4fc;
+  --btn-primary-color:#ffffff;
+  --btn-play-bg:linear-gradient(180deg,#eaf4ff,#d9e9ff);
+  --btn-play-border:rgba(var(--meta-rgb),.4);
+  --btn-play-color:#075985;
+  --btn-play-active-bg:linear-gradient(180deg,#fdeacb,#fbdba5);
+  --btn-play-active-border:rgba(var(--callback-rgb),.45);
+  --btn-play-active-color:#92400e;
+  --current-border:#4f46e5;
+  --current-glow-border:#6366f1;
+  --badge-bg:linear-gradient(180deg,#7376f5,#4338ca);
+  --badge-border:#c7d2fe;
+  --badge-color:#ffffff;
+  --lamp-off-bg:radial-gradient(circle at 36% 30%, #ffffff, #e8eef9 62%, #d6deec);
+  --lamp-off-border:#bcc8da;
+  --led-off-bg:#dbe3ef;
+  --led-off-border:#a7b4c8;
+  --dot-off-bg:#dbe3ef;
+  --dot-off-border:#a7b4c8;
+  --fmq-bar-bg:#edf2fb;
+}
+html[data-style="c"]{
+  color-scheme: dark;
+  --ink:#e7eef5;
+  --ink-strong:#f6fafc;
+  --text-soft:#b9c5d3;
+  --text-soft-2:#c4d0dc;
+  --muted:#8392a6;
+  --dim:#5e6c7e;
+  --ok-ink:#7ee0c1;
+  --warn-ink:#ffd39e;
+  --bad-ink:#ffb3b3;
+  --glint-rgb:255,255,255;
+  --glow-rgb:77,212,172;
+  --gold:#4dd4ac;
+  --gold-dim:#2f9e7d;
+  --accent-rgb:77,212,172;
+  --accent-ink:#b8f5e4;
+  --accent-strong:#7ce7c7;
+  --violet-ink:#c4b5fd;
+  --meta:#7db7ff;      --meta-rgb:125,183,255;   --meta-ink:#d5e8ff;     --meta-dash:#dbeafe;
+  --buffer:#4dd4ac;    --buffer-rgb:77,212,172;   --buffer-ink:#ccfbf1;   --buffer-bright:#a5f3e0; --buffer-dash:#d5fff4;
+  --callback:#fbbf24;  --callback-rgb:251,191,36; --callback-ink:#fde68a; --callback-dash:#fef3c7;
+  --red:#fb7185;       --red-rgb:251,113,133;     --red-ink:#ffd1d6;
+  --violet:#a78bfa;    --violet-rgb:167,139,250;  --violet-dash:#ede9fe;
+  --tint-rgb:255,255,255;
+  --shade-rgb:0,0,0;
+  --panel-a-rgb:16,23,33;
+  --panel-b-rgb:12,18,27;
+  --chip-a-rgb:20,29,42;
+  --chip-b-rgb:14,22,33;
+  --chip-c-rgb:10,17,26;
+  --well-rgb:7,11,17;
+  --flow-rgb:8,13,20;
+  --log-rgb:9,14,22;
+  --body-bg:
+    radial-gradient(900px 500px at 85% -10%, rgba(77,212,172,.10), transparent 60%),
+    radial-gradient(700px 480px at 0% 85%, rgba(96,165,250,.055), transparent 62%),
+    linear-gradient(180deg,#0a0f16 0%, #080c12 100%);
+  --panel-bg:linear-gradient(180deg, rgba(16,23,33,.94), rgba(12,18,27,.96));
+  --chip-grad:linear-gradient(165deg, #151e2a 0%, #0e1621 60%, #0a111a 100%);
+  --input-bg:#0c1320;
+  --preset-active-bg:linear-gradient(180deg, rgba(24,54,48,.55), rgba(14,24,34,.92));
+  --frame-card-bg:linear-gradient(175deg, rgba(18,27,39,.96), rgba(9,15,24,.96));
+  --log-entry-bg:rgba(10,16,25,.6);
+  --board-bg:
+    radial-gradient(circle at 1px 1px, rgba(77,212,172,.16) 1px, transparent 1.5px) 0 0 / 22px 22px,
+    repeating-linear-gradient(0deg, rgba(77,212,172,.04) 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(90deg, rgba(77,212,172,.04) 0 1px, transparent 1px 44px),
+    radial-gradient(ellipse at 24% 6%, #12232c 0%, #0c1822 46%, #08111a 100%);
+  --board-border:rgba(77,212,172,.38);
+  --board-shadow:
+    inset 0 0 0 5px #09131c,
+    inset 0 0 0 6px rgba(77,212,172,.18),
+    inset 0 0 60px rgba(0,0,0,.4),
+    0 14px 34px rgba(0,0,0,.5);
+  --board-silk:rgba(77,212,172,.55);
+  --screw-bg:radial-gradient(circle at 35% 35%, #263843 0 25%, #050b10 60%);
+  --screw-ring:rgba(77,212,172,.5);
+  --wire-halo:#071019;
+  --flow-bg:rgba(10,17,26,.96);
+  --flow-border:rgba(255,255,255,.16);
+  --flow-shadow:0 8px 20px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.4);
+  --flow-main:#eef7f6;
+  --flow-sub:#9fb6bd;
+  --btn-primary-bg:linear-gradient(180deg,#69e3c0,#2f9f83);
+  --btn-primary-hover:linear-gradient(180deg,#84ecd0,#39b394);
+  --btn-primary-border:#9af0d9;
+  --btn-primary-color:#062019;
+  --btn-play-bg:linear-gradient(180deg,#163447,#0c2434);
+  --btn-play-border:rgba(var(--meta-rgb),.5);
+  --btn-play-color:#d7f2ff;
+  --btn-play-active-bg:linear-gradient(180deg,#4a3420,#2d1f14);
+  --btn-play-active-border:rgba(var(--callback-rgb),.55);
+  --btn-play-active-color:#ffe6bf;
+  --current-border:#a9f2de;
+  --current-glow-border:#c8f8eb;
+  --badge-bg:linear-gradient(180deg,#b8f5e4,#4dd4ac);
+  --badge-border:#d7fff3;
+  --badge-color:#062019;
+  --lamp-off-bg:radial-gradient(circle at 36% 30%, #263843, #12212a 62%, #09131c);
+  --lamp-off-border:#304653;
+  --led-off-bg:#1b2d37;
+  --led-off-border:#324a58;
+  --dot-off-bg:#192a34;
+  --dot-off-border:#2f4755;
+  --fmq-bar-bg:#07101a;
+}
+/* 风格细节：A 纸感文档 / B 卡片工作台 / C 夜读双栏 */
+html[data-style="a"] .hero h1{font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",Georgia,"Times New Roman",serif;letter-spacing:.01em}
+html[data-style="a"] .panel{border-radius:13px}
+html[data-style="b"] .panel{border-radius:16px;box-shadow:0 14px 34px rgba(15,23,42,.08),0 1px 0 rgba(255,255,255,.85) inset}
+html[data-style="b"] .hero h1{letter-spacing:-.025em}
+html[data-style="c"] .hero h1{letter-spacing:-.015em}
+
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--sans);
+  color:var(--ink);
+  background:var(--body-bg);
+  min-height:100vh;
+  font-size:14px;
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+button,select{font-family:inherit;color:inherit}
+button{cursor:pointer}
+/* ---------- 主站统一顶栏 ---------- */
+.cfw-topbar{
+  position:sticky;top:0;z-index:190;
+  background:linear-gradient(180deg, rgba(var(--panel-a-rgb),.94), rgba(var(--panel-a-rgb),.86));
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line2);
+}
+.cfw-topbar-inner{max-width:1780px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:14px;min-width:0}
+.cfw-brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none;flex:0 0 auto;min-width:0}
+.cfw-brand:hover .cfw-brand-mark{transform:rotate(-8deg)}
+.cfw-brand-mark{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;background:var(--gold);color:var(--btn-primary-color);font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:.02em;box-shadow:0 4px 10px rgba(var(--accent-rgb),.22);transition:transform .22s ease}
+.cfw-brand-text{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.cfw-brand-text strong{font-size:14.5px;font-weight:800;letter-spacing:.01em;color:var(--ink);white-space:nowrap}
+.cfw-brand-text small{margin-top:1px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+.cfw-crumb{display:flex;align-items:center;gap:8px;min-width:0;padding-left:14px;border-left:1px solid var(--line2)}
+.cfw-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:rgba(var(--accent-rgb),.10);color:var(--gold);font-size:11px;font-weight:700;line-height:1.5;white-space:nowrap;border:1px solid rgba(var(--accent-rgb),.18)}
+.cfw-crumb-title{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px}
+.cfw-actions{display:flex;align-items:center;gap:10px;margin-left:auto;flex-shrink:0}
+.cfw-style-switch{display:flex;align-items:center;gap:3px;padding:3px;border-radius:12px;background:rgba(var(--tint-rgb),.05);border:1px solid var(--line2)}
+.cfw-style-btn{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--muted);padding:6px 10px;border-radius:9px;font-family:var(--sans);font-size:12.5px;font-weight:650;line-height:1.2;white-space:nowrap;cursor:pointer;transition:background-color .18s ease,color .18s ease,box-shadow .18s ease}
+.cfw-style-btn:hover{color:var(--ink)}
+.cfw-style-btn.is-active{background:var(--gold);color:var(--btn-primary-color);box-shadow:0 2px 8px rgba(var(--accent-rgb),.2)}
+.sw-letter{font-family:var(--mono);font-weight:700;font-size:11px;opacity:.82}
+.cfw-style-btn.is-active .sw-letter{opacity:1}
+.cfw-back{display:inline-flex;align-items:center;gap:5px;padding:8px 11px;border:1px solid var(--line2);border-radius:10px;background:rgba(var(--tint-rgb),.03);color:var(--text-soft);font-size:12.5px;font-weight:650;line-height:1.2;text-decoration:none;white-space:nowrap;transition:background-color .16s,border-color .16s,color .16s}
+.cfw-back:hover{color:var(--gold);border-color:rgba(var(--accent-rgb),.4);background:rgba(var(--accent-rgb),.08)}
+.cfw-back::before{content:"←";font-size:13px;line-height:1}
+@media (max-width: 980px){.cfw-crumb{display:none}}
+@media (max-width: 720px){
+  .cfw-topbar-inner{padding:9px 10px;gap:8px}
+  .cfw-brand-mark{width:30px;height:30px;border-radius:9px;font-size:9px}
+  .cfw-brand-text strong{font-size:12.5px}
+  .cfw-brand-text small{display:none}
+  .cfw-actions{gap:6px}
+  .cfw-style-switch{gap:2px;padding:2px;border-radius:10px}
+  .cfw-style-btn{padding:6px 7px;font-size:11.5px;gap:3px}
+  .sw-letter{font-size:10px}
+  .cfw-back{padding:7px 8px;font-size:11.5px}
+}
+@media (max-width: 420px){
+  .cfw-brand-text{display:none}
+  .cfw-back::before{content:""}
+}
+.page{max-width:1780px;margin:0 auto;padding:18px 16px 118px}
+
+/* ---------- 顶部 ---------- */
+.hero{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:flex-end;margin-bottom:14px}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--gold);text-transform:uppercase}
+.hero h1{margin:2px 0 4px;font-size:27px;letter-spacing:.01em;font-weight:700}
+.hero .sub{color:var(--muted);font-size:12.5px;max-width:700px}
+.hero .sub code{font-family:var(--mono);color:var(--text-soft);background:rgba(var(--tint-rgb),.06);padding:1px 5px;border-radius:4px}
+.hero-side{display:flex;flex-direction:column;align-items:flex-end;gap:9px;max-width:100%}
+.status-pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:rgba(var(--panel-a-rgb),.85);border-radius:999px;padding:5px 11px;font-size:12px;font-family:var(--mono);color:var(--text-soft);white-space:nowrap}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--dim);box-shadow:0 0 0 2px rgba(var(--tint-rgb),.04)}
+.pill.state-CONFIGURED .dot{background:var(--gold)}
+.pill.state-ACTIVE .dot{background:var(--buffer);box-shadow:0 0 8px var(--buffer)}
+.pill.state-ERROR .dot{background:var(--red);box-shadow:0 0 8px var(--red)}
+.pill.state-DISCONNECTED .dot{background:var(--muted)}
+.pill.state-ERROR{border-color:rgba(var(--red-rgb),.5);color:var(--red-ink)}
+
+/* ---------- 通用面板 ---------- */
+.panel{
+  background:var(--panel-bg);
+  border:1px solid var(--line2);
+  border-radius:14px;
+  box-shadow:0 10px 28px rgba(var(--shade-rgb),.28), inset 0 1px 0 rgba(var(--tint-rgb),.03);
+  padding:12px 14px;
+  margin-bottom:14px;
+}
+.panel-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px;flex-wrap:wrap}
+.panel-title .pt-main{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--gold);text-transform:uppercase}
+.panel-title .pt-sub{font-size:11.5px;color:var(--muted)}
+
+/* ---------- 实验预置 ---------- */
+.presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(228px,1fr));gap:9px;margin-bottom:12px}
+.preset-card{
+  text-align:left;border:1px solid var(--line2);background:rgba(var(--chip-b-rgb),.78);
+  border-radius:11px;padding:10px 11px;transition:border-color .15s, background .15s, transform .15s;
+  display:flex;flex-direction:column;gap:3px;
+}
+.preset-card:hover{border-color:rgba(var(--accent-rgb),.45);background:rgba(var(--chip-a-rgb),.9)}
+.preset-card.active{border-color:var(--gold);background:var(--preset-active-bg);box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.25), 0 0 16px rgba(var(--accent-rgb),.08)}
+.preset-card .p-id{font-family:var(--mono);font-size:10px;color:var(--gold);letter-spacing:.08em}
+.preset-card .p-name{font-size:13px;font-weight:650;color:var(--ink)}
+.preset-card .p-desc{font-size:11.5px;color:var(--muted);line-height:1.45}
+
+/* ---------- 控制台 ---------- */
+.controls-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:3px;min-width:132px;flex:1 1 150px}
+.field label{font-size:11px;color:var(--muted);font-family:var(--mono);letter-spacing:.02em}
+.field select, .btn, .speed-wrap select{
+  background:var(--input-bg);border:1px solid rgba(var(--tint-rgb),.14);border-radius:8px;
+  padding:7px 9px;font-size:12.5px;color:var(--ink);outline:none;min-height:36px;
+}
+.field select:focus,.btn:focus{outline:2px solid rgba(var(--meta-rgb),.45);outline-offset:1px}
+.field select:disabled{opacity:.45}
+.transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:11px;padding-top:11px;border-top:1px dashed rgba(var(--tint-rgb),.09)}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;
+  padding:8px 13px;border-radius:9px;transition:transform .08s, border-color .15s, background .15s;
+  white-space:nowrap;
+}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.38;cursor:not-allowed}
+.btn.primary{background:var(--btn-primary-bg);border-color:var(--btn-primary-border);color:var(--btn-primary-color);box-shadow:0 3px 10px rgba(var(--accent-rgb),.22)}
+.btn.primary:hover{background:var(--btn-primary-hover)}
+.btn.play{background:var(--btn-play-bg);border-color:var(--btn-play-border);color:var(--btn-play-color)}
+.btn.play.playing{background:var(--btn-play-active-bg);border-color:var(--btn-play-active-border);color:var(--btn-play-active-color)}
+.btn.ghost{background:rgba(var(--tint-rgb),.04);border-color:rgba(var(--tint-rgb),.14)}
+.btn.ghost:hover{border-color:rgba(var(--accent-rgb),.45)}
+.btn.warn{background:rgba(var(--red-rgb),.1);border-color:rgba(var(--red-rgb),.45);color:var(--red-ink)}
+.btn.warn:hover:not(:disabled){background:rgba(var(--red-rgb),.18)}
+.speed-wrap{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
+.transport .step-info{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-left:auto;white-space:nowrap}
+/* 悬浮运行控制条：滚到页面任何位置都能直接点上一步 / 单步 / 播放 / 重置 */
+.control-dock{
+  position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;
+  display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;
+  background:rgba(var(--panel-a-rgb),.94);
+  border:1px solid rgba(var(--accent-rgb),.42);
+  border-radius:999px;
+  box-shadow:0 12px 32px rgba(var(--shade-rgb),.42), 0 0 0 1px rgba(var(--tint-rgb),.05), inset 0 1px 0 rgba(var(--tint-rgb),.06);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+.dock-info{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap;padding-right:4px}
+.dock-info b{color:var(--gold);font-weight:600}
+.dock-actions{display:flex;align-items:center;gap:7px}
+.control-dock .btn{padding:7px 12px;font-size:12px;min-height:34px}
+.outcome{
+  margin-top:11px;border-radius:9px;padding:8px 11px;font-size:12.5px;line-height:1.5;
+  border:1px solid var(--line2);background:rgba(var(--tint-rgb),.03);color:var(--text-soft-2);
+  display:flex;gap:8px;align-items:flex-start;
+}
+.outcome::before{content:"";flex:0 0 auto;width:8px;height:8px;border-radius:50%;margin-top:5px;background:var(--dim)}
+.outcome.kind-running{border-color:rgba(var(--meta-rgb),.32);background:rgba(var(--meta-rgb),.07)}
+.outcome.kind-running::before{background:var(--meta);box-shadow:0 0 8px var(--meta)}
+.outcome.kind-complete{border-color:rgba(var(--buffer-rgb),.4);background:rgba(var(--buffer-rgb),.08)}
+.outcome.kind-complete::before{background:var(--buffer);box-shadow:0 0 8px var(--buffer)}
+.outcome.kind-stuck{border-color:rgba(var(--callback-rgb),.5);background:rgba(var(--callback-rgb),.09);color:var(--accent-ink)}
+.outcome.kind-stuck::before{background:var(--callback);box-shadow:0 0 8px var(--callback)}
+.outcome.kind-error{border-color:rgba(var(--red-rgb),.55);background:rgba(var(--red-rgb),.1);color:var(--red-ink)}
+.outcome.kind-error::before{background:var(--red);box-shadow:0 0 8px var(--red)}
+
+/* ============================================================
+   电路板
+   ============================================================ */
+.board-panel{padding:10px 10px 8px}
+.board-topbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:2px 4px 9px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);font-family:var(--mono)}
+.legend .lg{display:inline-flex;align-items:center;gap:5px}
+.legend .ln{width:18px;height:4px;border-radius:2px;display:inline-block}
+.legend .ln.meta{background:var(--meta);box-shadow:0 0 6px rgba(var(--meta-rgb),.5)}
+.legend .ln.buffer{background:var(--buffer);box-shadow:0 0 6px rgba(var(--buffer-rgb),.5)}
+.legend .ln.callback{background:var(--callback);box-shadow:0 0 6px rgba(var(--callback-rgb),.5)}
+.scroll-hint{display:none;font-size:11px;color:var(--gold-dim);font-family:var(--mono)}
+.board-status{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.current-module{
+  display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;
+  color:var(--muted);background:rgba(var(--well-rgb),.55);border:1px solid rgba(var(--tint-rgb),.12);
+  border-radius:999px;padding:4px 11px;white-space:nowrap;
+}
+.current-module i{width:7px;height:7px;border-radius:50%;background:var(--dim);display:inline-block;flex:0 0 auto}
+.current-module b{color:var(--accent-ink);font-weight:700}
+.current-module.active{border-color:rgba(var(--accent-rgb),.62);color:var(--text-soft-2);box-shadow:0 0 12px rgba(var(--accent-rgb),.16)}
+.current-module.active i{background:var(--gold);box-shadow:0 0 8px var(--gold);animation:cur-blink 1.2s ease-in-out infinite}
+@keyframes cur-blink{0%,100%{opacity:1}50%{opacity:.4}}
+.legend .flow-note{color:var(--text-soft)}
+.legend .flow-note b{color:var(--gold);font-weight:600}
+.board-scroll{overflow-x:auto;overflow-y:hidden;border-radius:15px;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.board{
+  position:relative;width:1720px;height:1040px;border-radius:15px;
+  background:var(--board-bg);
+  border:1px solid var(--board-border);
+  box-shadow:var(--board-shadow);
+}
+.board::before,.board::after{
+  content:"";position:absolute;width:16px;height:16px;border-radius:50%;
+  background:var(--screw-bg);
+  box-shadow:inset 0 0 0 2px var(--screw-ring), 0 1px 0 rgba(var(--tint-rgb),.08);
+  z-index:4;pointer-events:none;
+}
+.board::before{left:11px;top:11px}
+.board::after{right:11px;bottom:11px}
+.board-silk{
+  position:absolute;left:16px;bottom:6px;font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;
+  color:var(--board-silk);pointer-events:none;z-index:1;
+}
+.board-silk-r{left:auto;right:38px;text-align:right}
+
+/* 板面分区：APP / Camera Framework（cameraserver）/ Camera HAL（AIDL provider） */
+.zone-caption{
+  position:absolute;z-index:1;display:flex;align-items:center;gap:6px;pointer-events:none;
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--text-soft);white-space:nowrap;line-height:1.2;
+}
+.zone-caption::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--dim);flex:0 0 auto}
+.zone-app{left:24px;top:8px}
+.zone-cfw{left:370px;top:8px}
+.zone-cfw::before{background:var(--meta)}
+.zone-hal{
+  position:absolute;left:1122px;top:8px;width:362px;height:376px;border-radius:16px;
+  border:1.5px dashed rgba(var(--accent-rgb),.72);
+  background:rgba(var(--accent-rgb),.05);
+  box-shadow:inset 0 0 32px rgba(var(--accent-rgb),.06);
+  z-index:0;pointer-events:none;
+}
+.zone-hal::before{
+  content:"";position:absolute;left:-1px;top:22px;bottom:22px;width:3px;border-radius:2px;
+  background:linear-gradient(180deg, rgba(var(--accent-rgb),.9), rgba(var(--accent-rgb),.22));
+  box-shadow:0 0 10px rgba(var(--accent-rgb),.35);
+}
+.zone-hal .zone-label{
+  position:absolute;left:12px;top:7px;display:inline-flex;align-items:center;gap:6px;
+  font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.05em;
+  color:var(--ink-strong);background:rgba(var(--accent-rgb),.18);
+  border:1px solid rgba(var(--accent-rgb),.58);border-radius:999px;
+  padding:2px 9px;line-height:1.3;white-space:nowrap;box-shadow:0 2px 8px rgba(var(--shade-rgb),.18);
+}
+/* SVG 导线与脉冲层 */
+.board-svg{position:absolute;left:0;top:0;width:1720px;height:1040px;overflow:visible}
+.board-svg.wires{z-index:1}
+.board-svg.pulses{z-index:3;pointer-events:none}
+.wire-group .wire-halo{fill:none;stroke:var(--wire-halo);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.wire-group .wire-core{fill:none;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;opacity:.74;transition:stroke-width .15s, opacity .15s}
+.wire-group .wire-dash{fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0;pointer-events:none}
+.wire-group.stream-meta .wire-core{stroke:var(--meta);filter:drop-shadow(0 0 3px rgba(var(--meta-rgb),.32))}
+.wire-group.stream-buffer .wire-core{stroke:var(--buffer);filter:drop-shadow(0 0 3px rgba(var(--buffer-rgb),.32))}
+.wire-group.stream-callback .wire-core{stroke:var(--callback);filter:drop-shadow(0 0 3px rgba(var(--callback-rgb),.32))}
+.wire-group.stream-system .wire-core{stroke:var(--violet);filter:drop-shadow(0 0 3px rgba(var(--violet-rgb),.32))}
+.wire-group.stream-meta .wire-dash{stroke:var(--meta-dash)}
+.wire-group.stream-buffer .wire-dash{stroke:var(--buffer-dash)}
+.wire-group.stream-callback .wire-dash{stroke:var(--callback-dash)}
+.wire-group.stream-system .wire-dash{stroke:var(--violet-dash)}
+#arrow-meta path{fill:var(--meta)}
+#arrow-buffer path{fill:var(--buffer)}
+#arrow-callback path{fill:var(--callback)}
+#arrow-system path{fill:var(--violet)}
+.wire-group .wire-hit{fill:none;stroke:transparent;stroke-width:20;stroke-linecap:round;pointer-events:stroke;cursor:pointer}
+.wire-group:hover .wire-core{stroke-width:5.2;opacity:1}
+.wire-group.probe-active .wire-core{stroke-width:6.2;opacity:1;filter:drop-shadow(0 0 8px rgba(var(--glow-rgb),.55))}
+.wire-group.probe-active .wire-halo{stroke:rgba(var(--accent-rgb),.55);stroke-width:12}
+/* 本步有数据流动的导线：整条线点亮 + 行进虚线 + 方向箭头脉冲 */
+.wire-group.flowing .wire-core{stroke-width:5.2;opacity:1}
+.wire-group.flowing.stream-meta .wire-core{filter:drop-shadow(0 0 8px rgba(var(--meta-rgb),.8))}
+.wire-group.flowing.stream-buffer .wire-core{filter:drop-shadow(0 0 8px rgba(var(--buffer-rgb),.8))}
+.wire-group.flowing.stream-callback .wire-core{filter:drop-shadow(0 0 8px rgba(var(--callback-rgb),.8))}
+.wire-group.flowing.stream-system .wire-core{filter:drop-shadow(0 0 8px rgba(var(--violet-rgb),.8))}
+.wire-group.flowing .wire-dash{opacity:.95;stroke-dasharray:9 12;animation:wire-dash .55s linear infinite}
+.wire-group.flowing.reverse .wire-dash{animation-direction:reverse}
+.wire-group.flowing .wire-hit{stroke-width:22}
+@keyframes wire-dash{from{stroke-dashoffset:0}to{stroke-dashoffset:-42}}
+
+/* 数据流标签层：贴在被点亮导线上，写明载荷与方向 */
+.flow-layer{position:absolute;inset:0;z-index:6;pointer-events:none}
+.flow-tag{
+  position:absolute;transform:translate(-50%,-50%);
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+  padding:5px 10px 5px 9px;border-radius:9px;
+  background:var(--flow-bg);border:1px solid var(--flow-border);
+  box-shadow:var(--flow-shadow);
+  font-family:var(--mono);line-height:1.3;white-space:nowrap;
+  animation:tag-pop .18s ease-out;
+}
+.flow-tag .ft-main{display:block;font-size:12px;font-weight:700;color:var(--flow-main)}
+.flow-tag .ft-arrow{font-size:14px;line-height:1;display:inline-block;margin-right:5px}
+.flow-tag.wrap{white-space:normal;overflow-wrap:normal}
+.flow-tag .ft-sub{display:block;font-size:9.5px;font-weight:400;color:var(--flow-sub);letter-spacing:.01em;white-space:nowrap}
+.flow-tag.stream-meta{border-color:rgba(var(--meta-rgb),.58);box-shadow:0 6px 16px rgba(var(--shade-rgb),.48), 0 0 16px rgba(var(--meta-rgb),.14)}
+.flow-tag.stream-meta .ft-arrow{color:var(--meta)}
+.flow-tag.stream-buffer{border-color:rgba(var(--buffer-rgb),.58);box-shadow:0 6px 16px rgba(var(--shade-rgb),.48), 0 0 16px rgba(var(--buffer-rgb),.14)}
+.flow-tag.stream-buffer .ft-arrow{color:var(--buffer)}
+.flow-tag.stream-callback{border-color:rgba(var(--callback-rgb),.6);box-shadow:0 6px 16px rgba(var(--shade-rgb),.48), 0 0 16px rgba(var(--callback-rgb),.14)}
+.flow-tag.stream-callback .ft-arrow{color:var(--callback)}
+.flow-tag.stream-system{border-color:rgba(var(--violet-rgb),.55)}
+.flow-tag.stream-system .ft-arrow{color:var(--violet)}
+@keyframes tag-pop{from{opacity:0;transform:translate(-50%,-50%) scale(.9)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+
+/* 元件节点 */
+.chip{
+  position:absolute;z-index:2;border-radius:10px;padding:8px 10px;
+  background:var(--chip-grad);
+  border:1px solid rgba(var(--accent-rgb),.32);
+  box-shadow:0 6px 14px rgba(var(--shade-rgb),.38), inset 0 1px 0 rgba(var(--tint-rgb),.06), inset 0 0 0 1px rgba(var(--tint-rgb),.02);
+  cursor:pointer;overflow:visible;transition:box-shadow .18s, border-color .18s, opacity .18s;
+  display:flex;flex-direction:column;
+}
+.chip > .node-foot{margin-top:auto}
+.chip:hover{border-color:rgba(var(--accent-rgb),.65)}
+.chip.probe-active{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold), 0 0 18px rgba(var(--accent-rgb),.28), inset 0 1px 0 rgba(var(--tint-rgb),.08)}
+/* 当前运行模块：第一主角高亮 + 标签；本步相关模块用次级亮边 */
+.chip.current{
+  z-index:5;border-color:var(--current-border);
+  box-shadow:0 0 0 2px var(--gold), 0 0 0 6px rgba(var(--accent-rgb),.2), 0 0 34px rgba(var(--accent-rgb),.52), inset 0 1px 0 rgba(var(--tint-rgb),.14);
+  animation:chip-current 1.5s ease-in-out infinite;
+}
+.chip.current::before{
+  content:"▶ 当前运行";
+  position:absolute;top:-14px;right:12px;z-index:9;
+  font-family:var(--mono);font-size:10.5px;font-weight:800;letter-spacing:.02em;
+  color:var(--badge-color);background:var(--badge-bg);
+  border:1px solid var(--badge-border);border-radius:999px;padding:2px 9px 2px 8px;
+  box-shadow:0 3px 10px rgba(var(--shade-rgb),.5);
+}
+.chip.related{
+  border-color:rgba(var(--accent-rgb),.62);
+  box-shadow:0 0 0 1px rgba(var(--accent-rgb),.26), 0 0 20px rgba(var(--accent-rgb),.18), 0 6px 14px rgba(var(--shade-rgb),.38), inset 0 1px 0 rgba(var(--tint-rgb),.07);
+}
+@keyframes chip-current{
+  0%,100%{box-shadow:0 0 0 2px var(--gold), 0 0 0 6px rgba(var(--accent-rgb),.17), 0 0 28px rgba(var(--accent-rgb),.4), inset 0 1px 0 rgba(var(--tint-rgb),.14)}
+  50%{box-shadow:0 0 0 2px var(--current-glow-border), 0 0 0 8px rgba(var(--accent-rgb),.27), 0 0 44px rgba(var(--accent-rgb),.62), inset 0 1px 0 rgba(var(--tint-rgb),.16)}
+}
+.chip::after{
+  content:"";position:absolute;left:0;right:0;top:0;height:2px;
+  background:linear-gradient(90deg, transparent, rgba(var(--accent-rgb),.55), transparent);pointer-events:none;
+}
+.chip.hot{animation:chip-hot .6s ease-out}
+@keyframes chip-hot{
+  0%{box-shadow:0 0 0 1px var(--gold), 0 0 26px rgba(var(--accent-rgb),.55), inset 0 0 18px rgba(var(--accent-rgb),.22)}
+  100%{box-shadow:0 6px 14px rgba(var(--shade-rgb),.38), inset 0 1px 0 rgba(var(--tint-rgb),.06)}
+}
+.chip-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;padding-bottom:5px;border-bottom:1px dashed rgba(var(--accent-rgb),.20);min-height:18px}
+.chip-tag{font-family:var(--mono);font-size:11.5px;letter-spacing:.02em;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-badge{font-size:10px;font-family:var(--mono);color:var(--text-soft);background:rgba(var(--tint-rgb),.06);border:1px solid rgba(var(--tint-rgb),.09);padding:1px 5px;border-radius:4px;white-space:nowrap;flex:0 0 auto}
+.mini-badge.warn{color:var(--warn-ink);border-color:rgba(var(--callback-rgb),.45);background:rgba(var(--callback-rgb),.12)}
+.mini-badge.bad{color:var(--red-ink);border-color:rgba(var(--red-rgb),.5);background:rgba(var(--red-rgb),.14)}
+.mini-badge.ok{color:var(--buffer-ink);border-color:rgba(var(--buffer-rgb),.4);background:rgba(var(--buffer-rgb),.12)}
+.kv{display:flex;justify-content:space-between;gap:7px;font-size:12px;line-height:1.7;color:var(--muted)}
+.kv span{white-space:nowrap;flex:0 0 auto}
+.kv b{font-family:var(--mono);color:var(--ink);font-weight:600;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:74%;min-width:0}
+.kv b.ok{color:var(--ok-ink)}.kv b.warn{color:var(--warn-ink)}.kv b.bad{color:var(--bad-ink)}
+.node-foot{margin-top:6px;padding-top:4px;border-top:1px dashed rgba(var(--tint-rgb),.07);font-size:10.2px;line-height:1.45;color:var(--dim);font-family:var(--mono)}
+.led{width:9px;height:9px;border-radius:50%;display:inline-block;flex:0 0 auto;background:var(--led-off-bg);border:1px solid var(--led-off-border)}
+.led.on{background:var(--buffer);border-color:var(--buffer-bright);box-shadow:0 0 8px var(--buffer)}
+.led.on.amber{background:var(--callback);border-color:var(--callback-ink);box-shadow:0 0 8px var(--callback)}
+.led.on.red{background:var(--red);border-color:var(--red-ink);box-shadow:0 0 8px var(--red)}
+.led.red{background:var(--red);border-color:var(--red-ink);box-shadow:0 0 8px var(--red)}
+
+/* 节点位置（1720 × 1040 宽板布局：HAL 独占右上空域 + 宽走廊，三路返回线各走独立通道，导线说明框可放大） */
+#node-app{left:24px;top:40px;width:200px;height:180px;padding:10px 12px}
+#node-cdc{left:370px;top:40px;width:240px;height:210px;padding:10px 12px}
+#node-queue{left:760px;top:40px;width:220px;height:100px;padding:10px 12px}
+#node-rt{left:760px;top:190px;width:220px;height:135px;padding:10px 12px}
+#node-hal{left:1140px;top:40px;width:320px;height:320px;padding:12px 14px}
+#node-fmq{left:1536px;top:40px;width:160px;height:260px;padding:10px 10px;display:flex;flex-direction:column}
+#node-ledger{left:300px;top:430px;width:640px;height:300px;padding:12px 14px}
+#node-bufrec{left:1140px;top:600px;width:320px;height:270px;padding:11px 13px}
+#node-fp{left:300px;top:850px;width:280px;height:150px;padding:10px 12px}
+#node-surface{left:690px;top:850px;width:250px;height:150px;padding:10px 12px}
+
+.big-num{font-family:var(--mono);font-size:16px;font-weight:700;color:var(--ink-strong);line-height:1.3}
+.big-num small{font-size:10.5px;color:var(--muted);font-weight:400}
+
+/* HAL 铃声 */
+.bell-row{
+  display:flex;align-items:center;gap:6px;font-size:11.5px;font-family:var(--mono);
+  color:var(--text-soft);background:rgba(var(--buffer-rgb),.08);border:1px solid rgba(var(--buffer-rgb),.25);
+  border-radius:7px;padding:5px 8px;margin:3px 0 7px;
+}
+.bell-row b{margin-left:auto;color:var(--buffer);font-size:12px}
+.bell-svg{width:16px;height:16px;fill:var(--gold);flex:0 0 auto;transform-origin:50% 15%}
+.bell-row.ringing{border-color:var(--callback);background:rgba(var(--callback-rgb),.16);box-shadow:0 0 14px rgba(var(--callback-rgb),.35)}
+.bell-row.ringing .bell-svg{animation:bell-swing .8s ease-in-out;fill:var(--callback)}
+@keyframes bell-swing{
+  0%,100%{transform:rotate(0)}
+  15%{transform:rotate(16deg)} 30%{transform:rotate(-14deg)}
+  45%{transform:rotate(11deg)} 60%{transform:rotate(-8deg)}
+  75%{transform:rotate(5deg)}
+}
+
+/* FMQ 节点 */
+.fmq-item{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}
+.fmq-item .fi-top{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+.fmq-item .fi-top b{font-size:10px;color:var(--ok-ink)}
+.fmq-item.fallback .fi-top b{color:var(--warn-ink)}
+.fmq-bar{height:6px;border-radius:3px;background:var(--fmq-bar-bg);border:1px solid rgba(var(--tint-rgb),.08);overflow:hidden}
+.fmq-bar i{display:block;height:100%;width:22%;background:linear-gradient(90deg, rgba(var(--meta-rgb),.55), var(--meta));transition:width .25s}
+.fmq-item.fallback .fmq-bar i{width:100%;background:linear-gradient(90deg, rgba(var(--callback-rgb),.55), var(--callback))}
+.fmq-foot{margin-top:auto;font-size:10px;line-height:1.4;color:var(--dim);font-family:var(--mono)}
+
+/* BufferRecords 小表 */
+.mini-table{display:flex;flex-direction:column;gap:5px;min-height:64px}
+.mini-row{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
+.mini-row .tok{padding:2px 5px;font-size:10.5px;border-radius:4px}
+.st{padding:1px 5px;border-radius:4px;font-size:9.5px;margin-left:auto;border:1px solid rgba(var(--tint-rgb),.1);color:var(--text-soft);background:rgba(var(--tint-rgb),.05)}
+.st.held{color:var(--callback-ink);border-color:rgba(var(--callback-rgb),.4);background:rgba(var(--callback-rgb),.1)}
+.st.popped{color:var(--meta-ink);border-color:rgba(var(--meta-rgb),.4);background:rgba(var(--meta-rgb),.1)}
+.st.returned{color:var(--buffer-ink);border-color:rgba(var(--buffer-rgb),.35);background:rgba(var(--buffer-rgb),.1)}
+.st.flushed{color:var(--red-ink);border-color:rgba(var(--red-rgb),.45);background:rgba(var(--red-rgb),.12)}
+.empty-mini{font-size:11px;color:var(--dim);font-family:var(--mono);padding:6px 0}
+
+/* 账本节点里的迷你卡 */
+.ledger-mini{display:flex;flex-direction:column;gap:8px;min-height:130px}
+.mini-frame{
+  display:flex;align-items:center;gap:9px;border:1px solid rgba(var(--tint-rgb),.08);
+  background:rgba(var(--well-rgb),.5);border-radius:8px;padding:7px 10px;font-family:var(--mono);font-size:11.5px;
+}
+.mini-frame.error-hold{border-color:rgba(var(--red-rgb),.45);background:rgba(var(--red-rgb),.08)}
+.mini-frame.settled-mini{border-color:rgba(var(--buffer-rgb),.28)}
+.mini-frame .mf-id{color:var(--ink-strong);font-weight:700;min-width:52px}
+.mini-frame .mf-lamp{display:inline-flex;align-items:center;gap:3px;color:var(--muted);font-size:10.5px}
+.mini-frame .mf-state{margin-left:auto;color:var(--dim);font-size:10px}
+.lamp-dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--dot-off-bg);border:1px solid var(--dot-off-border)}
+.lamp-dot.on.meta{background:var(--meta);border-color:var(--meta-ink);box-shadow:0 0 7px var(--meta)}
+.lamp-dot.on.buffer{background:var(--buffer);border-color:var(--buffer-bright);box-shadow:0 0 7px var(--buffer)}
+.lamp-dot.on.shutter{background:var(--callback);border-color:var(--callback-ink);box-shadow:0 0 7px var(--callback)}
+.lamp-dot.on.settled{background:var(--buffer);border-color:var(--buffer-bright);box-shadow:0 0 7px var(--buffer)}
+.lamp-dot.red{background:var(--red);border-color:var(--red-ink);box-shadow:0 0 7px var(--red)}
+
+/* ============================================================
+   账本台 + 探针
+   ============================================================ */
+.bench-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(290px,1fr);gap:14px;align-items:start;margin-bottom:22px}
+.bench-grid .panel{margin-bottom:0}
+.probe-panel{position:sticky;top:10px}
+.token-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:11px;padding:7px 9px;border:1px dashed rgba(var(--accent-rgb),.22);border-radius:9px;background:rgba(var(--well-rgb),.35)}
+.token-strip .ts-label{font-family:var(--mono);font-size:10px;color:var(--gold-dim);letter-spacing:.05em;margin-right:2px}
+.tok{
+  display:inline-flex;align-items:center;gap:2px;font-family:var(--mono);font-size:10.5px;line-height:1.5;
+  color:var(--meta-ink);background:rgba(var(--meta-rgb),.09);border:1px solid rgba(var(--meta-rgb),.32);
+  padding:2px 6px;border-radius:5px;transition:background .15s,border-color .15s;white-space:nowrap;
+}
+.tok:hover{background:rgba(var(--meta-rgb),.2);border-color:rgba(var(--meta-rgb),.65)}
+.tok.buf{color:var(--buffer-ink);background:rgba(var(--buffer-rgb),.09);border-color:rgba(var(--buffer-rgb),.32)}
+.tok.buf:hover{background:rgba(var(--buffer-rgb),.2);border-color:rgba(var(--buffer-rgb),.65)}
+.tok.gold{color:var(--accent-ink);background:rgba(var(--callback-rgb),.09);border-color:rgba(var(--callback-rgb),.35)}
+.tok.probe-active{outline:2px solid var(--gold);outline-offset:1px}
+
+.subhead{display:flex;align-items:center;gap:8px;margin:12px 0 7px;font-family:var(--mono);font-size:11px;color:var(--gold);letter-spacing:.04em}
+.subhead:first-of-type{margin-top:2px}
+.subhead .count{font-size:10px;color:var(--muted);background:rgba(var(--tint-rgb),.06);border-radius:999px;padding:1px 7px;letter-spacing:0}
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(238px,1fr));gap:9px}
+.empty-state{font-size:12px;color:var(--dim);border:1px dashed rgba(var(--tint-rgb),.1);border-radius:10px;padding:14px 12px;text-align:center;line-height:1.6}
+
+.frame-card{
+  border:1px solid rgba(var(--tint-rgb),.1);border-radius:11px;padding:9px 10px 8px;
+  background:var(--frame-card-bg);
+  box-shadow:inset 0 1px 0 rgba(var(--tint-rgb),.04);
+}
+.frame-card.phase-error-hold{border-color:rgba(var(--red-rgb),.55);box-shadow:0 0 14px rgba(var(--red-rgb),.12), inset 0 0 0 1px rgba(var(--red-rgb),.12)}
+.frame-card.phase-dequeued{border-color:rgba(var(--accent-rgb),.32)}
+.fc-head{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.fc-head .fc-frame{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--ink-strong);margin-right:2px;cursor:pointer}
+.fc-head .fc-frame:hover{color:var(--gold)}
+.fc-head .fc-badges{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.fc-badge{font-family:var(--mono);font-size:9.5px;padding:1px 6px;border-radius:999px;border:1px solid rgba(var(--tint-rgb),.12);color:var(--muted);background:rgba(var(--tint-rgb),.04);white-space:nowrap}
+.fc-badge.round{color:var(--violet-ink);border-color:rgba(var(--violet-rgb),.35);background:rgba(var(--violet-rgb),.1)}
+.fc-badge.live{color:var(--meta-ink);border-color:rgba(var(--meta-rgb),.35);background:rgba(var(--meta-rgb),.1)}
+.fc-badge.err{color:var(--red-ink);border-color:rgba(var(--red-rgb),.5);background:rgba(var(--red-rgb),.15)}
+.lamps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.lamp-box{
+  border:1px solid rgba(var(--tint-rgb),.07);border-radius:8px;background:rgba(var(--well-rgb),.45);
+  padding:7px 4px 5px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;min-height:92px;
+}
+.lamp{
+  width:24px;height:24px;border-radius:50%;position:relative;flex:0 0 auto;
+  background:var(--lamp-off-bg);
+  border:1px solid var(--lamp-off-border);box-shadow:inset 0 2px 4px rgba(var(--shade-rgb),.65), 0 1px 0 rgba(var(--tint-rgb),.05);
+  transition:background .25s, box-shadow .25s, border-color .25s;
+}
+.lamp::after{content:"";position:absolute;left:6px;top:4px;width:6px;height:4px;border-radius:50%;background:rgba(var(--glint-rgb),.22);filter:blur(.4px)}
+.lamp.on.meta{background:radial-gradient(circle at 34% 28%, #e3fbff, var(--meta) 46%, rgba(var(--meta-rgb),.55) 100%);border-color:var(--meta-ink);box-shadow:0 0 14px rgba(var(--meta-rgb),.8), inset 0 0 5px rgba(var(--glint-rgb),.6)}
+.lamp.on.shutter{background:radial-gradient(circle at 34% 28%, var(--ink-strong)1dc, var(--callback) 46%, rgba(var(--callback-rgb),.55) 100%);border-color:var(--callback-ink);box-shadow:0 0 14px rgba(var(--callback-rgb),.8), inset 0 0 5px rgba(var(--glint-rgb),.55)}
+.lamp.on.buffer{background:radial-gradient(circle at 34% 28%, #e2fff0, var(--buffer) 46%, rgba(var(--buffer-rgb),.55) 100%);border-color:var(--buffer-bright);box-shadow:0 0 14px rgba(var(--buffer-rgb),.8), inset 0 0 5px rgba(var(--glint-rgb),.55)}
+.lamp.on.err{background:radial-gradient(circle at 34% 28%, #ffe3e3, var(--red) 46%, rgba(var(--red-rgb),.55) 100%);border-color:var(--red-ink);box-shadow:0 0 14px rgba(var(--red-rgb),.75)}
+.lamp-label{font-family:var(--mono);font-size:9.5px;letter-spacing:.02em;color:var(--muted)}
+.lamp-box.is-on .lamp-label{color:var(--ink)}
+.lamp-state{font-family:var(--mono);font-size:9.2px;line-height:1.32;color:var(--dim);word-break:break-word}
+.lamp-box.is-on .lamp-state{color:var(--text-soft)}
+.pending-tag{
+  font-family:var(--mono);font-size:9px;padding:1px 5px;border-radius:4px;margin-right:3px;
+  color:var(--callback-ink);background:rgba(var(--callback-rgb),.12);border:1px solid rgba(var(--callback-rgb),.35);display:inline-block;margin-top:2px;
+}
+.pending-tag.cyan{color:var(--meta-ink);background:rgba(var(--meta-rgb),.1);border-color:rgba(var(--meta-rgb),.35)}
+.fc-foot{font-size:11px;line-height:1.45;color:var(--muted);border-top:1px dashed rgba(var(--tint-rgb),.08);padding-top:6px}
+.fc-foot b{color:var(--callback-ink);font-weight:600}
+.fc-error{
+  margin-top:6px;font-size:11px;line-height:1.45;color:var(--red-ink);background:rgba(var(--red-rgb),.1);
+  border:1px solid rgba(var(--red-rgb),.35);border-radius:7px;padding:5px 7px;
+}
+.settled-list{display:flex;flex-direction:column;gap:6px}
+.settled-card{
+  border:1px solid rgba(var(--buffer-rgb),.26);background:rgba(var(--buffer-rgb),.05);border-radius:9px;
+  padding:7px 9px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11.5px;
+}
+.settled-card.flushed{border-color:rgba(var(--red-rgb),.32);background:rgba(var(--red-rgb),.05)}
+.settled-card .sc-id{font-family:var(--mono);font-weight:700;color:var(--ink-strong);font-size:12px;cursor:pointer}
+.settled-card .sc-id:hover{color:var(--gold)}
+.settle-tag{font-family:var(--mono);font-size:9.8px;padding:1px 6px;border-radius:5px;border:1px solid rgba(var(--tint-rgb),.12);color:var(--muted);background:rgba(var(--tint-rgb),.04)}
+.settle-tag.ok{color:var(--buffer-ink);border-color:rgba(var(--buffer-rgb),.32);background:rgba(var(--buffer-rgb),.1)}
+.settle-tag.wait{color:var(--callback-ink);border-color:rgba(var(--callback-rgb),.3);background:rgba(var(--callback-rgb),.08)}
+.settle-tag.bad{color:var(--red-ink);border-color:rgba(var(--red-rgb),.42);background:rgba(var(--red-rgb),.12)}
+.settled-note{flex-basis:100%;font-size:10.5px;color:var(--dim);line-height:1.4}
+
+/* 探针面板 */
+.probe-body{min-height:150px}
+.probe-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px}
+.probe-kicker{font-family:var(--mono);font-size:10px;color:var(--gold);letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.probe-title{font-size:13.5px;font-weight:650;line-height:1.4;color:var(--ink-strong)}
+.mini-btn{background:rgba(var(--tint-rgb),.05);border:1px solid rgba(var(--tint-rgb),.14);border-radius:6px;font-size:10.5px;padding:3px 7px;color:var(--muted);font-family:var(--mono)}
+.mini-btn:hover{border-color:var(--gold);color:var(--ink)}
+.probe-lines{width:100%;border-collapse:collapse;font-size:11.5px}
+.probe-lines th{text-align:left;vertical-align:top;font-weight:500;color:var(--dim);font-family:var(--mono);font-size:10px;padding:5px 8px 5px 0;white-space:nowrap;width:1%;border-bottom:1px dashed rgba(var(--tint-rgb),.07)}
+.probe-lines td{vertical-align:top;padding:5px 0;border-bottom:1px dashed rgba(var(--tint-rgb),.07);font-family:var(--mono);font-size:11px;color:var(--text-soft-2);word-break:break-word}
+.probe-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.probe-note{margin-top:9px;font-size:11.5px;line-height:1.6;color:var(--muted);background:rgba(var(--well-rgb),.4);border-left:2px solid var(--gold-dim);border-radius:0 7px 7px 0;padding:7px 9px}
+.probe-empty{font-size:12px;color:var(--muted);line-height:1.65}
+.probe-empty ul{margin:7px 0 0;padding-left:18px}
+.probe-empty li{margin-bottom:3px}
+.probe-empty code{font-family:var(--mono);font-size:11px;color:var(--text-soft)}
+
+/* 事件日志 */
+.log-list{max-height:460px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding-right:4px}
+.log-intro{
+  border:1px dashed rgba(var(--accent-rgb),.28);border-radius:9px;padding:8px 10px;background:rgba(var(--well-rgb),.4);
+  font-size:11.5px;line-height:1.55;color:var(--muted);
+}
+.log-intro b{color:var(--gold);font-family:var(--mono);font-size:11px}
+.log-intro .intro-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.intro-tag{font-family:var(--mono);font-size:10px;padding:1px 6px;border-radius:5px;border:1px solid rgba(var(--tint-rgb),.1);background:rgba(var(--tint-rgb),.04);color:var(--text-soft)}
+.log-entry{
+  display:grid;grid-template-columns:38px minmax(0,1fr);gap:8px;
+  border:1px solid rgba(var(--tint-rgb),.07);border-left:3px solid var(--dim);border-radius:8px;
+  background:var(--log-entry-bg);padding:7px 9px 7px 8px;
+}
+.log-entry.stream-meta{border-left-color:var(--meta)}
+.log-entry.stream-buffer{border-left-color:var(--buffer)}
+.log-entry.stream-callback{border-left-color:var(--callback)}
+.log-entry.stream-system{border-left-color:var(--violet)}
+.log-entry.latest{background:rgba(var(--accent-rgb),.055);border-color:rgba(var(--accent-rgb),.28);border-left-color:var(--gold)}
+.log-step{font-family:var(--mono);font-size:11px;color:var(--gold-dim);padding-top:1px}
+.log-entry.latest .log-step{color:var(--gold)}
+.log-title{font-size:12.5px;font-weight:650;color:var(--ink-strong);line-height:1.4;margin-bottom:2px}
+.log-explain{font-size:12px;line-height:1.65;color:var(--text-soft-2)}
+.log-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.log-empty{font-size:12px;color:var(--dim);text-align:center;padding:18px 10px;border:1px dashed rgba(var(--tint-rgb),.1);border-radius:9px}
+
+/* 页脚说明 */
+.footnote{font-size:11.5px;color:var(--dim);line-height:1.7;margin-top:6px;padding:0 4px}
+.footnote b{color:var(--muted)}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 980px){
+  .bench-grid{grid-template-columns:1fr}
+  .probe-panel{position:static}
+  .hero-side{align-items:flex-start;width:100%}
+}
+@media (max-width: 720px){
+  .page{padding:12px 10px 118px}
+  .hero h1{font-size:21px}
+  .hero .sub{font-size:12px}
+  .control-dock{
+    left:10px;right:10px;bottom:max(10px, env(safe-area-inset-bottom));transform:none;
+    border-radius:16px;padding:8px;gap:0;justify-content:center;
+  }
+  .dock-info{display:none}
+  .dock-actions{width:100%;gap:6px;justify-content:space-between}
+  .control-dock .btn{flex:1 1 0;justify-content:center;padding:9px 6px;font-size:11.5px;min-height:40px}
+  .panel{padding:10px 10px}
+  .scroll-hint{display:inline}
+  .field{flex:1 1 44%;min-width:0}
+  .field select{width:100%;font-size:12px;padding:7px 6px}
+  .transport{gap:7px}
+  .btn{padding:8px 11px;font-size:12px;min-height:40px}
+  .transport .step-info{margin-left:0;flex-basis:100%}
+  .cards-grid{grid-template-columns:1fr}
+  .lamps{gap:5px}
+  .log-entry{grid-template-columns:30px minmax(0,1fr);padding:7px 8px}
+  .log-explain{font-size:12px}
+  .presets{grid-template-columns:1fr 1fr}
+  .preset-card{padding:8px 9px}
+  .preset-card .p-desc{display:none}
+}
+@media (max-width: 480px){
+  .presets{grid-template-columns:1fr}
+  .preset-card .p-desc{display:block}
+  .field{flex-basis:100%}
+}
+</style>
+</head>
+<body>
+<header class="cfw-topbar">
+  <div class="cfw-topbar-inner">
+    <a class="cfw-brand" href="../index.html" aria-label="返回 Camera Framework 互动知识库">
+      <span class="cfw-brand-mark" aria-hidden="true">CFW</span>
+      <span class="cfw-brand-text">
+        <strong>CFW 知识库</strong>
+        <small>Camera Framework</small>
+      </span>
+    </a>
+    <div class="cfw-crumb">
+      <span class="cfw-pill">互动实验</span>
+      <span class="cfw-crumb-title">电路实验板 · Circuit Lab</span>
+    </div>
+    <div class="cfw-actions">
+      <div class="cfw-style-switch" id="styleSwitch" role="group" aria-label="切换界面风格">
+        <button type="button" class="cfw-style-btn" data-style-btn="a" title="风格 A · 纸感文档" aria-pressed="false"><span class="sw-letter">A</span><span class="sw-name">纸感</span></button>
+        <button type="button" class="cfw-style-btn" data-style-btn="b" title="风格 B · 卡片工作台" aria-pressed="false"><span class="sw-letter">B</span><span class="sw-name">卡片</span></button>
+        <button type="button" class="cfw-style-btn" data-style-btn="c" title="风格 C · 夜读双栏" aria-pressed="false"><span class="sw-letter">C</span><span class="sw-name">夜读</span></button>
+      </div>
+      <a class="cfw-back" href="../index.html">返回知识库</a>
+    </div>
+  </div>
+</header>
+<div class="page">
+
+  <header class="hero">
+    <div>
+      <div class="kicker">CFW-3 · Circuit Lab · 确定性离散事件模拟器</div>
+      <h1>Camera Framework 电路实验板</h1>
+      <div class="sub">
+        一条 request 的一生：<code>App → CameraDeviceClient → Camera3Device/RequestThread → AIDL HAL → 回调 → InFlightRequest 账本 → App / Surface</code>。
+        技术基线：AIDL HAL · metadata 走 FMQ（写不下回退 binder 内联）· HAL-managed buffer（按铃要 buffer、bufferId 归还）。
+      </div>
+    </div>
+    <div class="hero-side">
+      <div class="status-pills">
+        <span class="pill state-CONFIGURED" id="pillDevice"><span class="dot"></span><span id="pillDeviceText">设备 CONFIGURED</span></span>
+        <span class="pill" id="pillStep">步数 0</span>
+        <span class="pill" id="pillQueue">队列 0</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="panel" id="presetPanel">
+    <div class="panel-title">
+      <span class="pt-main">实验预置 / Experiments</span>
+      <span class="pt-sub">选一个实验会按它的开关组合重置模拟</span>
+    </div>
+    <div class="presets" id="presetList"></div>
+  </section>
+
+  <section class="panel" id="controlPanel">
+    <div class="panel-title">
+      <span class="pt-main">实验开关台 / Controls</span>
+      <span class="pt-sub">改任意开关会重置模拟并重新装载配置</span>
+    </div>
+    <div class="controls-row">
+      <div class="field">
+        <label for="cfgRequestType">请求类型</label>
+        <select id="cfgRequestType">
+          <option value="capture">capture · 单帧</option>
+          <option value="repeating">repeating · 多轮</option>
+          <option value="burst">burst · 一次提交多帧</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cfgRounds">repeating 轮数</label>
+        <select id="cfgRounds">
+          <option value="2">2 轮</option>
+          <option value="3" selected>3 轮</option>
+          <option value="4">4 轮</option>
+          <option value="5">5 轮</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cfgOrder">HAL 返回顺序</label>
+        <select id="cfgOrder">
+          <option value="normal">正常（shutter→metadata→buffer）</option>
+          <option value="bufferFirst">buffer 先到（buffer→shutter→metadata）</option>
+          <option value="metadataFirst">metadata 先到（meta→buffer→shutter 最后）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cfgFault">故障注入（只作用于首帧）</label>
+        <select id="cfgFault">
+          <option value="none">无故障</option>
+          <option value="dropShutter">漏发 notify(SHUTTER)</option>
+          <option value="dropBuffer">漏还 output buffer</option>
+          <option value="dropMetadata">漏发 result metadata</option>
+          <option value="errorDevice">notify(ERROR_DEVICE)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cfgFmq">metadata 传输</label>
+        <select id="cfgFmq">
+          <option value="ok">FMQ 正常</option>
+          <option value="full">FMQ 写满 → 回退 binder 内联</option>
+        </select>
+      </div>
+    </div>
+    <div class="transport">
+      <button type="button" class="btn warn" id="btnCleanup" title="HAL close() 之后 flushInflightRequests() 按 bufferId / (frameNumber, streamId) 找回未归还的 buffer，以 ERROR / timestamp 0 归还">disconnect 收尾 · flushInflightRequests()</button>
+      <span class="speed-wrap">速度
+        <select id="cfgSpeed" aria-label="播放速度">
+          <option value="1400">慢</option>
+          <option value="950" selected>标准</option>
+          <option value="480">快</option>
+        </select>
+      </span>
+      <span class="step-info" id="stepInfo">第 0 步 · 队列剩 0 个事件</span>
+      <span class="step-info" style="margin-left:0;color:var(--dim)">主要运行按钮已悬浮在页面底部</span>
+    </div>
+    <div class="outcome kind-idle" id="outcome">尚未开始：点下方的「单步执行」或「播放」开始实验。</div>
+  </section>
+
+  <section class="panel board-panel">
+    <div class="board-topbar">
+      <div class="legend">
+        <span class="lg"><span class="ln meta"></span>metadata 流</span>
+        <span class="lg"><span class="ln buffer"></span>buffer 流</span>
+        <span class="lg"><span class="ln callback"></span>callback 流</span>
+        <span class="lg flow-note"><b>亮线 + 箭头 + 标签 = 本步数据流（载荷 / 方向）</b></span>
+        <span class="lg">点击导线 / 元件 / 编号 = 探针</span>
+      </div>
+      <div class="board-status">
+        <span class="current-module" id="currentModule"><i></i>当前运行：尚未开始</span>
+        <span class="scroll-hint">← 左右滑动查看整块电路板 →</span>
+      </div>
+    </div>
+    <div class="board-scroll">
+      <div class="board" id="board">
+        <div class="zone-caption zone-app" aria-hidden="true">APP 进程</div>
+        <div class="zone-caption zone-cfw" aria-hidden="true">Camera Framework · cameraserver（CFW）</div>
+        <div class="zone-hal" aria-hidden="true"><span class="zone-label">CAMERA HAL · AIDL / provider 进程</span></div>
+        <svg class="board-svg wires" id="wireLayer" viewBox="0 0 1720 1040" aria-hidden="true"></svg>
+        <svg class="board-svg pulses" id="pulseLayer" viewBox="0 0 1720 1040" aria-hidden="true"></svg>
+        <div class="flow-layer" id="flowLayer" aria-hidden="true"></div>
+
+        <!-- App -->
+        <div class="chip node" id="node-app" data-probe="node:app">
+          <div class="chip-head"><span class="chip-tag">APP · 电源/信号源</span><span class="led" id="appPowerLed"></span></div>
+          <div class="big-num" id="appModeLabel">capture</div>
+          <div class="kv"><span>已提交</span><b id="appSubmitCount">0</b></div>
+          <div class="kv"><span>收到回调</span><b id="appCbCount">0</b></div>
+          <div class="kv"><span>Surface 收帧</span><b id="appSurfCount">0</b></div>
+          <div class="node-foot">submitRequestList / onResultReceived</div>
+        </div>
+
+        <!-- CameraDeviceClient -->
+        <div class="chip node" id="node-cdc" data-probe="node:cdc">
+          <div class="chip-head"><span class="chip-tag">CameraDeviceClient</span><span class="mini-badge">翻译官</span></div>
+          <div class="kv"><span>映射</span><b>S0→stream 0/surf 0</b></div>
+          <div class="kv"><span>mRequestIdCounter</span><b id="cdcReqCounter">0</b></div>
+          <div class="kv"><span>OUTPUT_STREAMS</span><b>[0]</b></div>
+          <div class="kv"><span>结果回传</span><b id="cdcTransport">—</b></div>
+          <div class="node-foot" id="cdcFoot">补 requestId + OUTPUT_STREAMS</div>
+        </div>
+
+        <!-- Camera3Device queue -->
+        <div class="chip node" id="node-queue" data-probe="node:queue">
+          <div class="chip-head"><span class="chip-tag">Camera3Device 队列</span></div>
+          <div class="kv"><span>mRequestQueue</span><b id="queueReqCount">0</b></div>
+          <div class="kv"><span>mRepeatingRequests</span><b id="queueRepStatus">空</b></div>
+        </div>
+
+        <!-- RequestThread -->
+        <div class="chip node" id="node-rt" data-probe="node:rt">
+          <div class="chip-head"><span class="chip-tag">RequestThread</span><span class="mini-badge">调度员</span></div>
+          <div class="kv"><span>mFrameNumber</span><b id="rtFrameCounter">0</b></div>
+          <div class="kv"><span>最近出队</span><b id="rtLastFrame">—</b></div>
+          <div class="node-foot">出队分配 frameNumber · 只给 buffer 空位</div>
+        </div>
+
+        <!-- HAL -->
+        <div class="chip node" id="node-hal" data-probe="node:hal">
+          <div class="chip-head"><span class="chip-tag">Camera HAL · AIDL</span><span class="mini-badge">Session</span></div>
+          <div class="bell-row" id="bellIndicator" title="HAL 调 ICameraDeviceCallback.requestStreamBuffers() 按铃要 buffer">
+            <svg class="bell-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a6.2 6.2 0 0 0-6.2 6.2v4.2L3.6 16h16.8l-2.2-3.1V8.7A6.2 6.2 0 0 0 12 2.5zm0 19.2a2.7 2.7 0 0 0 2.6-2.2H9.4A2.7 2.7 0 0 0 12 21.7z"/></svg>
+            <span>requestStreamBuffers</span><b id="halBellCount">0</b>
+          </div>
+          <div class="kv"><span>已收请求帧</span><b id="halReceived">—</b></div>
+          <div class="kv"><span>手持 buffer</span><b id="halHeld">无</b></div>
+          <div class="kv"><span>返回顺序</span><b id="halOrderNote">正常</b></div>
+          <div class="node-foot" id="halFoot">按铃要 buffer → 按顺序回调</div>
+        </div>
+
+        <!-- FMQ -->
+        <div class="chip node" id="node-fmq" data-probe="node:fmq">
+          <div class="chip-head"><span class="chip-tag">FMQ</span><span class="mini-badge" id="fmqModeBadge">正常</span></div>
+          <div class="fmq-item" id="fmqItemReq">
+            <div class="fi-top"><span>请求 FMQ</span><b id="fmqReq">—</b></div>
+            <div class="fmq-bar"><i id="fmqReqBar"></i></div>
+          </div>
+          <div class="fmq-item" id="fmqItemRes">
+            <div class="fi-top"><span>结果 FMQ</span><b id="fmqRes">—</b></div>
+            <div class="fmq-bar"><i id="fmqResBar"></i></div>
+          </div>
+          <div class="fmq-item" id="fmqItemApp">
+            <div class="fi-top"><span>App 结果</span><b id="fmqApp">—</b></div>
+            <div class="fmq-bar"><i id="fmqAppBar"></i></div>
+          </div>
+          <div class="fmq-foot">写不下 → binder 内联<br>(fmqSize = 0)</div>
+        </div>
+
+        <!-- BufferRecords -->
+        <div class="chip node" id="node-bufrec" data-probe="node:bufrec">
+          <div class="chip-head"><span class="chip-tag">BufferRecords</span><span class="mini-badge">id ↔ handle</span></div>
+          <div class="mini-table" id="bufrecTable"></div>
+          <div class="node-foot" id="bufrecPool">空闲 handle 池：h1 h2 h3 h4</div>
+        </div>
+
+        <!-- InFlightRequest ledger -->
+        <div class="chip node" id="node-ledger" data-probe="node:ledger">
+          <div class="chip-head"><span class="chip-tag">InFlightRequest 账本 · mInFlightMap</span><span class="mini-badge" id="ledgerCountBadge">0 在途</span></div>
+          <div class="ledger-mini" id="ledgerMini"></div>
+          <div class="node-foot">三盏灯：metadata / shutter / output buffer —— 三灯齐才 removeInFlightRequestIfReadyLocked() 销账</div>
+        </div>
+
+        <!-- FrameProcessor -->
+        <div class="chip node" id="node-fp" data-probe="node:fp">
+          <div class="chip-head"><span class="chip-tag">FrameProcessorBase</span><span class="mini-badge">mResultQueue</span></div>
+          <div class="kv"><span>结果队列待取</span><b id="fpQueue">0</b></div>
+          <div class="kv"><span>已投递 App</span><b id="fpDelivered">0</b></div>
+          <div class="node-foot">getNextResult() → CameraDeviceClient::onResultAvailable()</div>
+        </div>
+
+        <!-- Surface -->
+        <div class="chip node" id="node-surface" data-probe="node:surface">
+          <div class="chip-head"><span class="chip-tag">Surface</span></div>
+          <div class="kv"><span>queueBuffer</span><b id="surfaceQueued">0</b></div>
+          <div class="kv"><span>cancel(ERROR)</span><b id="surfaceCanceled">0</b></div>
+          <div class="node-foot">BufferQueue 消费者</div>
+        </div>
+
+        <div class="board-silk">CFW-3 REV.A · AIDL + FMQ + HAL-MANAGED BUFFER</div>
+        <div class="board-silk board-silk-r">LAB BENCH · DETERMINISTIC EVENT QUEUE</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="bench-grid">
+    <section class="panel" id="ledgerPanel">
+      <div class="panel-title">
+        <span class="pt-main">InFlightRequest 账本台 / Ledger Bench</span>
+        <span class="pt-sub">乱序到达逐盏点亮 · 三盏齐才销账</span>
+      </div>
+      <div class="token-strip" id="tokenStrip"></div>
+      <div class="subhead">在途账本 · mInFlightMap <span class="count" id="activeCount">0 帧</span></div>
+      <div class="cards-grid" id="activeCards"></div>
+      <div class="subhead">已销账 / 已收尾 <span class="count" id="closedCount">0 帧</span></div>
+      <div class="settled-list" id="settledList"></div>
+    </section>
+
+    <section class="panel probe-panel" id="probePanel">
+      <div class="panel-title">
+        <span class="pt-main">探针读数 / Probe</span>
+        <span class="pt-sub">点板上的导线、元件或编号</span>
+      </div>
+      <div class="probe-body" id="probeBody"></div>
+    </section>
+  </div>
+
+  <section class="panel" id="logPanel">
+    <div class="panel-title">
+      <span class="pt-main">事件日志 / Event Log</span>
+      <span class="pt-sub">每一步：发生了什么、为什么（单步是核心）</span>
+    </div>
+    <div class="log-list" id="logList"></div>
+  </section>
+
+  <div class="footnote">
+    <b>范围边界：</b>不展开 open/close 与 configure 流程、不模拟 HAL 驱动内部、不做 framework-managed buffer；只讲 HAL-managed 输出流（streamId=0，max_buffers=4）。
+    预置实验里 repeating 到指定轮数即停（真实 CFW 会持续循环到 clearRepeatingRequests）；故障只注入首帧。模拟是确定性的：相同配置 + 固定事件顺序 = 相同日志与结果。
+    <br><b>快捷键：</b>空格 播放/暂停 · → 单步 · ← 上一步 · R 重置（焦点不在下拉框时生效）。
+  </div>
+  <div class="control-dock" id="controlDock" role="toolbar" aria-label="运行控制">
+    <span class="dock-info" id="dockInfo">第 0 步 · 等待开始</span>
+    <div class="dock-actions">
+      <button type="button" class="btn ghost" id="btnPrev" title="回到上一步（←）">|◀ 上一步</button>
+      <button type="button" class="btn primary" id="btnStep" title="执行下一步（→）">单步执行 ▶|</button>
+      <button type="button" class="btn play" id="btnPlay">播放 ▶</button>
+      <button type="button" class="btn ghost" id="btnReset">重置 ↺</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     内核：确定性离散事件模拟器（不依赖 DOM，可单独提取用 node 测试）
+     ============================================================ -->
+<script id="kernel">
+/* KERNEL_START */
+(function (root) {
+  'use strict';
+
+  var DEFAULT_CONFIG = {
+    requestType: 'capture',
+    repeatRounds: 3,
+    burstCount: 2,
+    halOrder: 'normal',
+    fault: 'none',
+    fmqFull: false
+  };
+
+  var REQUEST_TYPE_INFO = {
+    capture: 'capture · 单帧',
+    repeating: 'repeating · 多轮',
+    burst: 'burst · 一次提交多帧'
+  };
+
+  var STREAM_INFO = {
+    meta: { key: 'meta', label: 'metadata 流', color: '#4dd6ff' },
+    buffer: { key: 'buffer', label: 'buffer 流', color: '#5ee08a' },
+    callback: { key: 'callback', label: 'callback 流', color: '#ffb35c' },
+    system: { key: 'system', label: '系统', color: '#bfa8ff' }
+  };
+
+  var ORDER_INFO = {
+    normal: { short: '正常', label: '正常（shutter → metadata → buffer）', seq: ['shutter', 'metadata', 'buffer'] },
+    bufferFirst: { short: 'buffer 先到', label: 'buffer 先到（buffer → shutter → metadata）', seq: ['buffer', 'shutter', 'metadata'] },
+    metadataFirst: { short: 'metadata 先到', label: 'metadata 先到（metadata → buffer → shutter 最后）', seq: ['metadata', 'buffer', 'shutter'] }
+  };
+
+  var FAULT_INFO = {
+    none: { label: '无故障' },
+    dropShutter: { label: '漏发 notify(SHUTTER)' },
+    dropBuffer: { label: '漏还 output buffer' },
+    dropMetadata: { label: '漏发 result metadata' },
+    errorDevice: { label: 'notify(ERROR_DEVICE)' }
+  };
+
+  var PRESETS = [
+    {
+      id: 'single',
+      name: '实验一 · 单帧 capture 全流程',
+      desc: '1 帧走完整条链路：App → Client → RequestThread → HAL 按铃要 buffer → 三盏灯依次点亮 → 销账并回到 App / Surface。',
+      config: { requestType: 'capture', repeatRounds: 3, burstCount: 2, halOrder: 'normal', fault: 'none', fmqFull: false }
+    },
+    {
+      id: 'repeating',
+      name: '实验二 · repeating 一单多帧',
+      desc: '同一 requestId 复用重复模板，3 轮各自在出队时分配新的 frameNumber；可在编号 token 里看到一对多。',
+      config: { requestType: 'repeating', repeatRounds: 3, burstCount: 2, halOrder: 'normal', fault: 'none', fmqFull: false }
+    },
+    {
+      id: 'outOfOrder',
+      name: '实验三 · 乱序返回的三灯账本',
+      desc: 'repeating 2 轮 + buffer 先到：buffer 灯先亮但只进 pendingOutputBuffers，等 shutter 到了才放行 Surface；metadata 最后到才销账。',
+      config: { requestType: 'repeating', repeatRounds: 2, burstCount: 2, halOrder: 'bufferFirst', fault: 'none', fmqFull: false }
+    },
+    {
+      id: 'stuck',
+      name: '实验四 · 漏发 SHUTTER 卡账本',
+      desc: '首帧漏掉 notify(SHUTTER)：metadata 与 buffer 两盏灯亮，shutter 灯不亮，账本不销账、buffer 卡在 pendingOutputBuffers。可再切 ERROR_DEVICE 或点收尾观察。',
+      config: { requestType: 'capture', repeatRounds: 3, burstCount: 2, halOrder: 'normal', fault: 'dropShutter', fmqFull: false }
+    }
+  ];
+
+  var WIRES = {
+    app_cdc: {
+      from: 'app', to: 'cdc', stream: 'meta', title: 'submitRequestList()', dir: 'App → CameraDeviceClient',
+      desc: 'App 通过 ICameraDeviceUser.submitRequestList() 把 CaptureRequest 列表（settings + Surface）交给 CameraDeviceClient。此时请求里还没有 requestId 和 frameNumber。'
+    },
+    cdc_app: {
+      from: 'cdc', to: 'app', stream: 'meta', title: 'App 回调', dir: 'CameraDeviceClient → App',
+      desc: '通过 ICameraDeviceCallbacks 回调 App：onCaptureStarted（shutter 到达时）、onResultReceived（结果 metadata 经结果 FMQ 或内联）、onDeviceError（ERROR_DEVICE 等错误）。'
+    },
+    cdc_queue: {
+      from: 'cdc', to: 'queue', stream: 'meta', title: 'captureList / setStreamingRequestList', dir: 'CameraDeviceClient → Camera3Device',
+      desc: 'CameraDeviceClient 完成 Surface → {streamId, surfaceId} 映射、补上 OUTPUT_STREAMS 与 REQUEST_ID 后，把请求列表交给 Camera3Device（repeating 走 setStreamingRequestList）。'
+    },
+    queue_rt: {
+      from: 'queue', to: 'rt', stream: 'meta', title: 'RequestThread 出队', dir: 'Camera3Device 队列 → RequestThread',
+      desc: 'RequestThread 出队：mRequestQueue 为空时从 mRepeatingRequests 重取模板；就在出队这一刻分配 frameNumber = mFrameNumber++（被取消的请求也会消耗一个号）。'
+    },
+    rt_hal: {
+      from: 'rt', to: 'hal', stream: 'meta', title: 'AIDL processCaptureRequest（settings）', dir: 'RequestThread → HAL',
+      desc: '请求 metadata（settings）优先写入请求 FMQ，binder 只带 fmqSettingsSize；FMQ 写不下时回退为 settings.metadata 字节数组内联进 binder 参数（fmqSettingsSize=0）。processCaptureRequest 返回处理数量，不是返回 frameNumber。'
+    },
+    rt_bufslot: {
+      from: 'rt', to: 'hal', stream: 'buffer', title: 'output_buffers 空位', dir: 'RequestThread → HAL',
+      desc: 'HAL-managed 流：prepareHalRequests() 不提前 dequeue buffer，output_buffers[0] 只填 streamId=0，buffer=null、bufferId=0（BUFFER_ID_NO_BUFFER），等 HAL 自己按铃要。'
+    },
+    bell: {
+      from: 'hal', to: 'bufrec', stream: 'buffer', title: 'requestStreamBuffers() 去程', dir: 'HAL → 框架 / BufferRecords',
+      desc: 'HAL 按铃调 ICameraDeviceCallback.requestStreamBuffers(BufferRequest{streamId, numBuffersRequested})。这是同步回调的去程：框架随后做状态机 / max_buffers 检查，outputStream->getBuffer() 从 Surface BufferQueue dequeue 空 buffer，BufferRecords 分配 bufferId 并登记 bufferId→handle。返回值 StreamBuffer 在同一次调用里沿旁边的回程线（bell_ret）返回；buffer 不绑定某一帧。'
+    },
+    bell_ret: {
+      from: 'bufrec', to: 'hal', stream: 'buffer', title: 'requestStreamBuffers() 回程 · 返回 StreamBuffer', dir: '框架 / BufferRecords → HAL',
+      desc: '同一次 requestStreamBuffers() 同步调用的返回值：StreamBuffer{bufferId, handle, acquireFence}，由框架经 BufferRecords 映射后返回给 HAL。HAL 拿到 bufferId + handle 后去填图；之后 processCaptureResult 只带 bufferId 回来，框架再凭 bufferId 找回 handle。去程和回程同属一次调用，不是两条独立消息。'
+    },
+    hal_ledger_meta: {
+      from: 'hal', to: 'ledger', stream: 'meta', title: 'processCaptureResult()（结果 metadata）', dir: 'HAL → Camera3Device / InFlightRequest',
+      desc: 'HAL 归还结果 metadata：写结果 FMQ（fmqResultSize>0）或内联；AidlCamera3Device 读出后按 frameNumber 找到 InFlightRequest，置 haveResultMetadata=true（最终结果 partial_result=1）。'
+    },
+    hal_ledger_buf: {
+      from: 'hal', to: 'ledger', stream: 'buffer', title: 'processCaptureResult()（output buffer）', dir: 'HAL → Camera3Device / InFlightRequest',
+      desc: 'HAL 归还 output buffer 只带 bufferId（不传 handle）；框架用 BufferRecords::popInflightRequestBuffer(bufferId) 找回 handle，按 frameNumber 找到账本，numBuffersLeft--，先放进 pendingOutputBuffers。'
+    },
+    hal_ledger_cb: {
+      from: 'hal', to: 'ledger', stream: 'callback', title: 'notify(SHUTTER / ERROR_DEVICE)', dir: 'HAL → Camera3Device / InFlightRequest',
+      desc: 'notify(SHUTTER) 给快门时间戳（同步点）：立即让 App onCaptureStarted，并放行 pendingMetadata / pendingOutputBuffers；notify(ERROR_DEVICE) 上报严重设备错误，Camera3Device 进入 ERROR 态。'
+    },
+    ledger_fp: {
+      from: 'ledger', to: 'fp', stream: 'meta', title: 'mResultQueue', dir: 'Camera3Device → FrameProcessorBase',
+      desc: 'sendCaptureResult() 把 CaptureResult 写入 mResultQueue 并 signal（ANDROID_REQUEST_ID 用 resultExtras.requestId 覆盖）；FrameProcessorBase 线程取走。'
+    },
+    fp_cdc: {
+      from: 'fp', to: 'cdc', stream: 'meta', title: 'onResultAvailable()', dir: 'FrameProcessorBase → CameraDeviceClient',
+      desc: 'FrameProcessorBase::processListeners() 回调 CameraDeviceClient::onResultAvailable()；shared mode 下还会按 requestId 过滤，本模拟是单 client。随后结果 metadata 写入 mResultMetadataQueue（结果 FMQ，写不下回退内联）→ 调 App onResultReceived（走 cdc→app 回调线）。'
+    },
+    ledger_surface: {
+      from: 'ledger', to: 'surface', stream: 'buffer', title: 'returnBuffer() → Surface::queueBuffer()', dir: 'Camera3Device → Surface 消费者',
+      desc: '等 shutter 到了，returnBuffer() 把 buffer 还给输出流 → Camera3OutputStream → Surface::queueBuffer() 交给 ImageReader / SurfaceView / encoder 等消费者。'
+    }
+  };
+
+  var NODES = {
+    app: {
+      title: 'App 进程 · 电源 / 信号源',
+      desc: 'App 发起 capture / setRepeatingRequest / captureBurst，经 ICameraDeviceUser.submitRequestList() 把请求交给 CameraDeviceClient；结果通过 onCaptureStarted / onResultReceived / onDeviceError 回来。'
+    },
+    cdc: {
+      title: 'CameraDeviceClient（翻译官）',
+      desc: '把 Surface 翻译成 streamId + surfaceId，写 ANDROID_REQUEST_OUTPUT_STREAMS 与 ANDROID_REQUEST_ID；requestId 由 mRequestIdCounter++ 分配，一次 submitRequestList 共用一个（burst 也共用，用 burstId 区分）。结果侧把 metadata 写 mResultMetadataQueue 后回调 App。'
+    },
+    queue: {
+      title: 'Camera3Device 请求队列',
+      desc: 'mRequestQueue 放 capture / burst 的一次性请求；mRepeatingRequests 存 repeating 模板。RequestThread 每轮从模板重取，不是 HAL 自己循环。'
+    },
+    rt: {
+      title: 'RequestThread（调度员）',
+      desc: '出队时分配 frameNumber = mFrameNumber++；prepareHalRequests() 对 HAL-managed 流只给空位（buffer=null、bufferId=0）；registerInFlight() 在 mInFlightMap 建三灯账本；AIDL processBatchCaptureRequests 批量交给 HAL。'
+    },
+    hal: {
+      title: 'Camera HAL（AIDL ICameraDeviceSession）',
+      desc: '收到带 frameNumber 的请求；HAL-managed 流下主动调 ICameraDeviceCallback.requestStreamBuffers() 要 buffer，拿到 bufferId + handle；通过 processCaptureResult() 还 metadata / buffer（buffer 只带 bufferId），通过 notify() 发 SHUTTER / ERROR。驱动内部实现不在模拟范围。'
+    },
+    fmq: {
+      title: 'FMQ · Fast Message Queue',
+      desc: '请求 metadata 写请求 FMQ；结果 metadata 写结果 FMQ；CameraDeviceClient 写 mResultMetadataQueue 回 App。写不下时回退成 binder 内联（fmqSettingsSize / fmqResultSize = 0）。'
+    },
+    bufrec: {
+      title: 'BufferRecords（bufferId ↔ handle）',
+      desc: '维护 mRequestedBufferMap（bufferId → streamId + handle）。requestStreamBuffers 时 dequeue 空 buffer 并分配 bufferId、登记映射；HAL 归还时用 bufferId 找回 handle；disconnect 收尾的 flushInflightRequests() 也按 bufferId 找回 HAL 未归还的 handle。'
+    },
+    ledger: {
+      title: 'InFlightRequest 账本 · mInFlightMap',
+      desc: '以 frameNumber 为 key。每帧记录三盏灯：haveResultMetadata / shutterTimestamp / numBuffersLeft。先到的 metadata 放 pendingMetadata，先到的 buffer 放 pendingOutputBuffers，等 shutter 到了才放行。完成条件：numBuffersLeft==0 且 haveResultMetadata 且 shutterTimestamp!=0（失败请求可用 skipResultMetadata 跳过 metadata）。'
+    },
+    fp: {
+      title: 'FrameProcessorBase（结果队列消费者）',
+      desc: '从 mResultQueue 取 CaptureResult → CameraDeviceClient::onResultAvailable() → 结果 metadata 写 mResultMetadataQueue（或内联）→ App onResultReceived。'
+    },
+    surface: {
+      title: 'Surface（Camera3OutputStream / BufferQueue）',
+      desc: 'requestStreamBuffers 时由框架从 BufferQueue dequeue 空 buffer；shutter 到后才 returnBuffer() → Surface::queueBuffer() 把 buffer 交给消费者；错误收尾时以 ERROR / timestamp 0 cancelBuffer 丢弃，不当有效帧。'
+    }
+  };
+
+  function normalizeConfig(input) {
+    input = input || {};
+    var out = {};
+    Object.keys(DEFAULT_CONFIG).forEach(function (k) {
+      out[k] = (input[k] === undefined ? DEFAULT_CONFIG[k] : input[k]);
+    });
+    if (['capture', 'repeating', 'burst'].indexOf(out.requestType) < 0) out.requestType = 'capture';
+    out.repeatRounds = Math.max(1, Math.min(6, parseInt(out.repeatRounds, 10) || 3));
+    out.burstCount = Math.max(1, Math.min(4, parseInt(out.burstCount, 10) || 2));
+    if (!ORDER_INFO[out.halOrder]) out.halOrder = 'normal';
+    if (!FAULT_INFO[out.fault]) out.fault = 'none';
+    out.fmqFull = !!out.fmqFull;
+    return out;
+  }
+
+  function cloneConfig(cfg) {
+    return {
+      requestType: cfg.requestType, repeatRounds: cfg.repeatRounds, burstCount: cfg.burstCount,
+      halOrder: cfg.halOrder, fault: cfg.fault, fmqFull: cfg.fmqFull
+    };
+  }
+
+  function createSim(userConfig) {
+    var cfg = normalizeConfig(userConfig);
+    var seqCounter = 0;
+    var queue = [];      // 事件队列：{at, seq, type, data}
+    var log = [];        // 事件日志
+    var state = initState(cfg);
+
+    function initState(c) {
+      var handles = [];
+      for (var i = 1; i <= 4; i++) handles.push({ id: 'h' + i, state: 'free' });
+      return {
+        config: cloneConfig(c),
+        deviceState: 'CONFIGURED',
+        stepCount: 0,
+        now: 0,
+        streamId: 0,
+        surfaceId: 0,
+        surfaceName: 'S0',
+        maxBuffers: 4,
+        counters: { nextRequestId: 0, nextFrameNumber: 0, nextBufferId: 1 },
+        streamMap: [{ surface: 'S0', streamId: 0, surfaceId: 0 }],
+        configuredOutputs: [0],
+        queue: { requestQueue: [], repeatingRequests: [], repeatingRoundsDone: 0, resultQueue: [] },
+        requests: [],
+        frames: [],
+        bufferRecords: { records: [], handles: handles },
+        hal: { received: [], heldBuffers: [], bellCount: 0, returnedBuffers: [] },
+        fmq: {
+          full: c.fmqFull,
+          request: { transport: 'FMQ', step: null, frameNumber: null },
+          result: { transport: 'FMQ', step: null, frameNumber: null },
+          appResult: { transport: 'FMQ', step: null, frameNumber: null }
+        },
+        app: { callbacks: [] },
+        surface: { queued: [], canceled: [] },
+        wires: {},
+        outcome: { kind: 'idle', text: '尚未开始：点「单步」或「播放」开始实验。' },
+        lastEvent: null
+      };
+    }
+
+    // ---------- 工具 ----------
+    function transportLabel(t) { return t === 'FMQ' ? 'FMQ' : 'binder 内联'; }
+    function currentTransport() { return cfg.fmqFull ? 'BINDER_INLINE' : 'FMQ'; }
+
+    function sched(at, type, data) {
+      queue.push({ at: Math.max(at, state.now), seq: ++seqCounter, type: type, data: data || {} });
+    }
+
+    function frameByNumber(fn) {
+      for (var i = 0; i < state.frames.length; i++) if (state.frames[i].frameNumber === fn) return state.frames[i];
+      return null;
+    }
+    function requestById(id) {
+      for (var i = 0; i < state.requests.length; i++) if (state.requests[i].requestId === id) return state.requests[i];
+      return null;
+    }
+    function recordByBufferId(id) {
+      for (var i = 0; i < state.bufferRecords.records.length; i++) if (state.bufferRecords.records[i].bufferId === id) return state.bufferRecords.records[i];
+      return null;
+    }
+    function handleById(id) {
+      for (var i = 0; i < state.bufferRecords.handles.length; i++) if (state.bufferRecords.handles[i].id === id) return state.bufferRecords.handles[i];
+      return null;
+    }
+    function activeFrames() {
+      return state.frames.filter(function (f) { return f.phase === 'inflight' || f.phase === 'error-hold'; });
+    }
+    function visibleActiveFrames() {
+      return state.frames.filter(function (f) { return f.phase === 'dequeued' || f.phase === 'inflight' || f.phase === 'error-hold'; });
+    }
+
+    function chip(text, probe) { return { text: text, probe: probe || null }; }
+    function frameChip(fn) { return chip('frame#' + fn, 'token:frame:' + fn); }
+    function reqChip(id) { return chip('requestId ' + id, 'token:request:' + id); }
+    function burstChip(id) { return chip('burstId ' + id, 'token:burst:' + id); }
+    function bufChip(id) { return chip('bufferId ' + id, 'token:buffer:' + id); }
+    function handleChip(id) { return chip('handle ' + id, 'token:handle:' + id); }
+
+    function emit(entry, title, stream, explain, chips) {
+      entry.title = title;
+      entry.stream = stream;
+      entry.explain = explain || '';
+      entry.chips = (chips || []).filter(Boolean);
+    }
+
+    function pulse(visual, wireId, label, opts) {
+      opts = opts || {};
+      var w = WIRES[wireId];
+      var stream = opts.stream || (w ? w.stream : 'system');
+      visual.pulses.push({
+        wire: wireId, stream: stream, label: label || '',
+        reverse: !!opts.reverse, delay: opts.delay || 0
+      });
+      state.wires[wireId] = { step: state.stepCount, label: label || '', reverse: !!opts.reverse };
+    }
+    function flash(visual, id) {
+      if (visual.flash.indexOf(id) < 0) visual.flash.push(id);
+    }
+
+    function createFrame(fn, item, round, source) {
+      return {
+        frameNumber: fn,
+        requestId: item.requestId,
+        burstId: item.burstId,
+        round: round,
+        source: source,
+        queueItem: item,
+        phase: 'dequeued',
+        totalBuffers: 1,
+        buffersLeft: 0,
+        haveResultMetadata: false,
+        shutterTimestamp: 0,
+        lights: {
+          metadata: { on: false, transport: null, step: null },
+          shutter: { on: false, timestamp: null, step: null, appNotified: false },
+          buffer: { on: false, bufferId: null, handle: null, step: null }
+        },
+        pendingMetadata: false,
+        pendingOutputBuffers: [],
+        bufferReleaseScheduled: false,
+        resultQueued: false,
+        resultQueuedStep: null,
+        resultToApp: false,
+        resultToAppTransport: null,
+        resultToAppStep: null,
+        bufferQueuedToSurface: false,
+        bufferQueuedStep: null,
+        settledAtStep: null,
+        error: null,
+        flushNote: null,
+        assignedBuffer: null
+      };
+    }
+
+    function missingParts(f) {
+      var missing = [];
+      if (!f.lights.metadata.on) missing.push('result metadata');
+      if (!f.lights.shutter.on) missing.push('notify(SHUTTER)');
+      if (!f.lights.buffer.on) missing.push('output buffer（bufferId 归还）');
+      if (!missing.length && f.buffersLeft > 0) missing.push('buffer 计数归零');
+      return missing;
+    }
+
+    // 账本完成条件：numBuffersLeft == 0 && haveResultMetadata && shutterTimestamp != 0
+    function checkComplete(f) {
+      if (!f || f.phase !== 'inflight') return false;
+      if (f.buffersLeft === 0 && f.haveResultMetadata && f.shutterTimestamp !== 0) {
+        f.phase = 'settled';
+        f.settledAtStep = state.stepCount;
+        return true;
+      }
+      return false;
+    }
+
+    function queueResultForApp(f) {
+      if (f.resultQueued) return;
+      f.resultQueued = true;
+      f.resultQueuedStep = state.stepCount;
+      f.pendingMetadata = false;
+      state.queue.resultQueue.push(f.frameNumber);
+      sched(state.now + 1, 'FP_PROCESS', {});
+    }
+
+    function scheduleSurfaceReturn(f) {
+      if (f.bufferReleaseScheduled) return;
+      f.bufferReleaseScheduled = true;
+      var bufs = f.pendingOutputBuffers.splice(0, f.pendingOutputBuffers.length);
+      bufs.forEach(function (b, idx) {
+        sched(state.now + 1 + idx, 'SURFACE_QUEUE', {
+          frameNumber: f.frameNumber, bufferId: b.bufferId, handle: b.handle
+        });
+      });
+    }
+
+    // ---------- 事件处理 ----------
+    var handlers = {};
+
+    handlers.APP_SUBMIT = function (ev, visual, entry) {
+      var type = cfg.requestType;
+      var title, explain;
+      if (type === 'repeating') {
+        title = 'App 提交请求 · setRepeatingRequest（模板，streaming=true）';
+        explain = 'App 调 session.setRepeatingRequest() 提交 1 个 CaptureRequest 模板（streaming=true），目标 Surface S0。本实验让它跑 ' +
+          cfg.repeatRounds + ' 轮；真实 CFW 会持续循环，直到 clearRepeatingRequests() / stopRepeating()。此刻请求里只有 settings 和 Surface，还没有 requestId 和 frameNumber。';
+      } else if (type === 'burst') {
+        title = 'App 提交请求 · captureBurst（' + cfg.burstCount + ' 个 request，streaming=false）';
+        explain = 'App 调 session.captureBurst() 一次提交 ' + cfg.burstCount + ' 个 CaptureRequest（streaming=false），目标都是 Surface S0。它们之后会在 CameraDeviceClient 共用同一个 requestId，在 Camera3Device 用递增的 burstId 区分第几帧。此刻还没有 requestId 和 frameNumber。';
+      } else {
+        title = 'App 提交请求 · capture（1 帧，streaming=false）';
+        explain = 'App 调 session.capture() 提交 1 个 CaptureRequest（streaming=false），目标 Surface S0。此刻请求里只有 settings 和 Surface，还没有 requestId 和 frameNumber：它们分别在 CameraDeviceClient 和 RequestThread 里分配。';
+      }
+      emit(entry, title, 'meta', explain, []);
+      pulse(visual, 'app_cdc', 'submitRequestList', { stream: 'meta' });
+      flash(visual, 'app');
+      sched(state.now + 1, 'CDC_TRANSLATE', {});
+    };
+
+    handlers.CDC_TRANSLATE = function (ev, visual, entry) {
+      var type = cfg.requestType;
+      var streaming = type === 'repeating';
+      var reqId = state.counters.nextRequestId++;
+      var planned = type === 'burst' ? cfg.burstCount : (type === 'repeating' ? cfg.repeatRounds : 1);
+      var req = {
+        requestId: reqId, type: type, streaming: streaming, plannedFrames: planned,
+        createdAtStep: state.stepCount, frames: []
+      };
+      state.requests.push(req);
+      var items = [];
+      if (type === 'burst') {
+        for (var i = 0; i < cfg.burstCount; i++) items.push({ requestId: reqId, burstId: i, repeating: false });
+      } else {
+        items.push({ requestId: reqId, burstId: 0, repeating: streaming });
+      }
+      var explain = 'CameraDeviceClient 把 Surface S0 在 mStreamMap 里查成 {streamId=0, surfaceId=0}，生成 SurfaceMap {0:[0]}；往第一项 settings 写入 ANDROID_REQUEST_OUTPUT_STREAMS=[0] 和 ANDROID_REQUEST_ID=' + reqId +
+        '。requestId 由 CameraDeviceClient::mRequestIdCounter++ 分配：一次 submitRequestList 只分配一个' +
+        (type === 'burst' ? '（' + cfg.burstCount + ' 个 burst 请求共用 requestId=' + reqId + '，burstId 会在 Camera3Device 里按顺序分配 0..' + (cfg.burstCount - 1) + '）' : '') + '。' +
+        (streaming ? 'streaming=true → 调 mDevice->setStreamingRequestList()。' : 'streaming=false → 调 mDevice->captureList()。');
+      emit(entry, 'CameraDeviceClient 翻译请求 · 分配 requestId=' + reqId + ' → streamId=0 / surfaceId=0', 'meta', explain, [reqChip(reqId)]);
+      pulse(visual, 'cdc_queue', streaming ? 'setStreamingRequestList' : 'captureList', { stream: 'meta' });
+      flash(visual, 'cdc');
+      sched(state.now + 1, 'QUEUE_ENQUEUE', { reqId: reqId, items: items, streaming: streaming });
+    };
+
+    handlers.QUEUE_ENQUEUE = function (ev, visual, entry) {
+      var d = ev.data;
+      var explain;
+      if (d.streaming) {
+        d.items.forEach(function (it) {
+          state.queue.repeatingRequests.push({ requestId: it.requestId, burstId: it.burstId, repeating: true });
+        });
+        explain = 'Camera3Device 把请求变成内部 CaptureRequest，把模板存进 mRepeatingRequests（requestId=' + d.reqId + '、burstId=0）。repeating 不是 HAL 自己循环：之后 RequestThread 每轮会在 mRequestQueue 空时从模板重新取，并分配新的 frameNumber；模板本身不消耗 frameNumber。';
+      } else {
+        d.items.forEach(function (it) {
+          state.queue.requestQueue.push({ requestId: it.requestId, burstId: it.burstId, repeating: false });
+        });
+        explain = d.items.length > 1
+          ? 'Camera3Device 生成 ' + d.items.length + ' 个内部 CaptureRequest：都带 requestId=' + d.reqId + '，burstId 依次为 ' + d.items.map(function (x) { return x.burstId; }).join('、') + '，按顺序进 mRequestQueue。此刻还没有 frameNumber——要等 RequestThread 每次出队时才分配。'
+          : 'Camera3Device 生成 1 个内部 CaptureRequest（requestId=' + d.reqId + '、burstId=0），放进 mRequestQueue。此刻还没有 frameNumber——要等 RequestThread 出队那一刻才分配（mFrameNumber++）。';
+      }
+      emit(entry, d.streaming ? 'Camera3Device 接收请求 · 存入 mRepeatingRequests 模板' : 'Camera3Device 接收请求 · CaptureRequest 进入 mRequestQueue', 'meta', explain, [reqChip(d.reqId)]);
+      flash(visual, 'queue');
+      sched(state.now + 1, 'RT_DEQUEUE', {});
+    };
+
+    handlers.RT_DEQUEUE = function (ev, visual, entry) {
+      if (state.deviceState === 'ERROR' || state.deviceState === 'DISCONNECTED') {
+        emit(entry, '设备非活跃 · RequestThread 停止出队', 'system',
+          '设备处于 ' + state.deviceState + ' 状态，RequestThread 不再从队列取新请求。', []);
+        return;
+      }
+      var item = null, round = null, source = null;
+      if (state.queue.requestQueue.length > 0) {
+        item = state.queue.requestQueue.shift();
+        source = 'mRequestQueue';
+      } else if (state.queue.repeatingRequests.length > 0 && state.queue.repeatingRoundsDone < cfg.repeatRounds) {
+        item = state.queue.repeatingRequests[0];
+        state.queue.repeatingRoundsDone++;
+        round = state.queue.repeatingRoundsDone;
+        source = 'mRepeatingRequests';
+      }
+      if (!item) {
+        emit(entry, 'RequestThread 出队 · 队列为空', 'meta', 'mRequestQueue 与 mRepeatingRequests 都没有可取的请求。', []);
+        return;
+      }
+      var fn = state.counters.nextFrameNumber++;
+      var f = createFrame(fn, item, round, source);
+      state.frames.push(f);
+      var req = requestById(item.requestId);
+      if (req) req.frames.push(fn);
+
+      var explain;
+      if (source === 'mRepeatingRequests') {
+        explain = '第 ' + round + '/' + cfg.repeatRounds + ' 轮：mRequestQueue 为空 → RequestThread 从 mRepeatingRequests 重新取回同一份模板 CaptureRequest（requestId=' + item.requestId + '、burstId=' + item.burstId +
+          ' 都不变），在出队这一刻分配新的 frameNumber=' + fn + '（mFrameNumber++）。账本下一步会为这一帧建一份独立副本——复用模板但每帧新 frameNumber。';
+      } else {
+        explain = 'RequestThread 从 mRequestQueue 取出 requestId=' + item.requestId + ' / burstId=' + item.burstId +
+          '，在出队这一刻分配 frameNumber=' + fn + '（mFrameNumber++）。frameNumber 是 Camera3Device::RequestThread 自己分配的，不是 App 或 HAL 给的；即使请求之后被 cancel/clear 也会消耗一个号，保证不复用。';
+      }
+      emit(entry, 'RequestThread 出队 · 分配 frameNumber=' + fn + (round ? '（repeating 第 ' + round + ' 轮）' : ''), 'meta', explain,
+        [frameChip(fn), reqChip(item.requestId), burstChip(item.burstId)]);
+      pulse(visual, 'queue_rt', 'frame#' + fn, { stream: 'meta' });
+      flash(visual, 'queue'); flash(visual, 'rt');
+      sched(state.now + 1, 'RT_PREPARE', { frameNumber: fn });
+    };
+
+    handlers.RT_PREPARE = function (ev, visual, entry) {
+      var fn = ev.data.frameNumber;
+      var f = frameByNumber(fn);
+      if (!f) return;
+      if (state.deviceState === 'ERROR' || state.deviceState === 'DISCONNECTED') {
+        emit(entry, '设备非活跃 · 跳过 prepareHalRequests', 'system',
+          '设备处于 ' + state.deviceState + ' 状态，frameNumber=' + fn + ' 不再准备提交。', [frameChip(fn)]);
+        return;
+      }
+      f.phase = 'inflight';
+      f.buffersLeft = f.totalBuffers; // 1 个 output buffer
+      var explain = 'prepareHalRequests()：settings 排序并过滤 framework-only key（trigger / override / mapper 折叠为一句）；流 0 是 HAL-managed → 不提前 dequeue buffer，output_buffers[0] 只填 streamId=0，buffer=null、bufferId=0（空位）。' +
+        '随后 registerInFlight(frameNumber=' + fn + ', totalNumBuffers=1, resultExtras{requestId=' + f.requestId + ', frameNumber=' + fn + ', burstId=' + f.burstId + '}) 在 mInFlightMap 登记账本：metadata / shutter / output buffer 三盏灯全灭，numBuffersLeft=1。';
+      emit(entry, 'RequestThread::prepareHalRequests() + registerInFlight() · frameNumber=' + fn, 'meta', explain,
+        [frameChip(fn), reqChip(f.requestId), burstChip(f.burstId)]);
+      // 注意：这里只在 RequestThread 内部准备请求（填 output_buffers 空位 + 登记账本），还没有发给 HAL；
+      // output buffer 空位只在下一条导线流程 AIDL_SUBMIT（与 settings 一起）真正画一次，避免同一条 rt_bufslot 重复出现。
+      flash(visual, 'rt'); flash(visual, 'ledger');
+      sched(state.now + 1, 'AIDL_SUBMIT', { frameNumber: fn });
+    };
+
+    handlers.AIDL_SUBMIT = function (ev, visual, entry) {
+      var fn = ev.data.frameNumber;
+      var f = frameByNumber(fn);
+      if (!f || f.phase !== 'inflight') return;
+      if (state.deviceState === 'ERROR' || state.deviceState === 'DISCONNECTED') {
+        emit(entry, '设备非活跃 · 未调用 processCaptureRequest', 'system',
+          '设备处于 ' + state.deviceState + ' 状态，frameNumber=' + fn + ' 停在账本里等待收尾。', [frameChip(fn)]);
+        return;
+      }
+      if (state.deviceState === 'CONFIGURED') state.deviceState = 'ACTIVE';
+      var transport = currentTransport();
+      state.fmq.request = { transport: transport, step: state.stepCount, frameNumber: fn };
+      var explain;
+      if (transport === 'FMQ') {
+        explain = 'AidlCamera3Device::processBatchCaptureRequests()：把 settings 写入请求 FMQ（mRequestMetadataQueue->write 成功，binder 只带 fmqSettingsSize）；output_buffers[0] 仍是空位（buffer=null、bufferId=0）。调 ICameraDeviceSession.processCaptureRequest([frameNumber=' + fn + '])，返回 numRequests=1（返回的是处理数量，不是 frameNumber）。';
+      } else {
+        explain = '本实验把请求 FMQ 置为写满：mRequestMetadataQueue->write(settings) 失败 → 回退走 binder 内联：settings.metadata 字节数组直接放进 CaptureRequest 的 settings.metadata，fmqSettingsSize=0；output_buffers[0] 仍是空位。调 processCaptureRequest([frameNumber=' + fn + '])，返回 numRequests=1。';
+      }
+      emit(entry, 'AIDL processCaptureRequest → HAL · frameNumber=' + fn + '（settings 走 ' + transportLabel(transport) + '）', 'meta', explain,
+        [frameChip(fn), reqChip(f.requestId)]);
+      pulse(visual, 'rt_hal', transport === 'FMQ' ? 'FMQ settings' : 'binder 内联 settings', { stream: 'meta' });
+      pulse(visual, 'rt_bufslot', 'output buffer 空位', { stream: 'buffer', delay: 140 });
+      flash(visual, 'rt'); flash(visual, 'hal');
+      sched(state.now + 1, 'HAL_RECV', { frameNumber: fn });
+
+      var hasMore = state.queue.requestQueue.length > 0 ||
+        (state.queue.repeatingRequests.length > 0 && state.queue.repeatingRoundsDone < cfg.repeatRounds);
+      if (hasMore) sched(state.now + 2, 'RT_DEQUEUE', {});
+    };
+
+    handlers.HAL_RECV = function (ev, visual, entry) {
+      var fn = ev.data.frameNumber;
+      var f = frameByNumber(fn);
+      if (!f) return;
+      state.hal.received.push(fn);
+      var explain = 'HAL 收到 processCaptureRequest：frameNumber=' + fn + '、requestId=' + f.requestId +
+        '（requestId 也在 settings metadata 里，但 HAL 规范上不用它做结果关联）、output_buffers[0] 是空位（HAL-managed 流，没有现成 buffer）。HAL 开始处理这一帧：先向框架按铃要一个输出 buffer。';
+      emit(entry, 'HAL 收到请求 · frameNumber=' + fn, 'buffer', explain, [frameChip(fn), reqChip(f.requestId)]);
+      flash(visual, 'hal');
+      sched(state.now + 1, 'HAL_REQ_BUFFER', {
+        frameNumber: fn,
+        thenError: (cfg.fault === 'errorDevice' && fn === 0)
+      });
+    };
+
+    handlers.HAL_REQ_BUFFER = function (ev, visual, entry) {
+      var fn = ev.data.frameNumber;
+      var f = frameByNumber(fn);
+      if (!f) return;
+      state.hal.bellCount++;
+      visual.bell = true;
+
+      // 框架处理 requestStreamBuffers()：状态机 + 数量上限 + dequeue + BufferRecords 登记
+      var outstandingBefore = state.bufferRecords.handles.filter(function (h) { return h.state !== 'free'; }).length;
+      var freeHandle = null;
+      for (var i = 0; i < state.bufferRecords.handles.length; i++) {
+        if (state.bufferRecords.handles[i].state === 'free') { freeHandle = state.bufferRecords.handles[i]; break; }
+      }
+      if (!freeHandle || outstandingBefore + 1 > state.maxBuffers) {
+        emit(entry, '⚠ requestStreamBuffers() 被拒绝（MAX_BUFFER_EXCEEDED）', 'buffer',
+          '已发出 ' + outstandingBefore + ' 个 buffer，再要 1 个会超过 max_buffers=' + state.maxBuffers + '；框架返回 MAX_BUFFER_EXCEEDED。真实框架中 HAL 需要等 buffer 归还后再要。', []);
+        return;
+      }
+      var bufferId = state.counters.nextBufferId++;
+      var rec = {
+        bufferId: bufferId, handle: freeHandle.id, streamId: state.streamId,
+        state: 'held-by-HAL', registeredAtStep: state.stepCount, poppedAtStep: null,
+        returnedAtStep: null, flushedAtStep: null,
+        requestedDuringFrame: fn, usedByFrameNumber: null
+      };
+      state.bufferRecords.records.push(rec);
+      freeHandle.state = 'held-by-HAL';
+      state.hal.heldBuffers.push({ bufferId: bufferId, handle: freeHandle.id, frameNumber: fn });
+      f.assignedBuffer = { bufferId: bufferId, handle: freeHandle.id };
+
+      var explain = '🔔 HAL 调 ICameraDeviceCallback.requestStreamBuffers(BufferRequest{streamId=0, numBuffersRequested=1})。框架执行：① 状态机检查（流是 HAL-managed 且设备处于活跃态）；② 数量检查：已发出 ' + outstandingBefore +
+        ' 个 + 本次 1 个 ≤ max_buffers=' + state.maxBuffers + '；③ outputStream->getBuffer() 从 Surface BufferQueue dequeue 一个空 buffer（handle=' + freeHandle.id +
+        '）；④ BufferRecords 分配 bufferId=' + bufferId + ' 并登记 bufferId→handle（' + bufferId + '→' + freeHandle.id +
+        '）；⑤ 返回 StreamBuffer{bufferId=' + bufferId + ', handle=' + freeHandle.id + ', acquireFence}。注意：buffer 不绑定某一帧，HAL 只是先把它拿在手里。';
+      emit(entry, '🔔 HAL 按铃 requestStreamBuffers() → bufferId=' + bufferId + ' / handle=' + freeHandle.id, 'buffer', explain,
+        [bufChip(bufferId), handleChip(freeHandle.id), frameChip(fn)]);
+      pulse(visual, 'bell', 'requestStreamBuffers 🔔', { stream: 'buffer' });
+      pulse(visual, 'bell_ret', 'bufferId=' + bufferId + ' · ' + freeHandle.id, { stream: 'buffer', delay: 300 });
+      flash(visual, 'hal'); flash(visual, 'bufrec'); flash(visual, 'surface');
+
+      if (ev.data.thenError) {
+        // errorDevice：HAL 拿到 buffer 后上报 ERROR_DEVICE
+        sched(state.now, 'HAL_ERROR', { frameNumber: fn });
+        return;
+      }
+
+      var order = ORDER_INFO[cfg.halOrder].seq.slice();
+      var isTarget = (fn === 0);
+      order.forEach(function (kind, idx) {
+        if (isTarget) {
+          if (kind === 'shutter' && cfg.fault === 'dropShutter') return;
+          if (kind === 'buffer' && cfg.fault === 'dropBuffer') return;
+          if (kind === 'metadata' && cfg.fault === 'dropMetadata') return;
+        }
+        var at = state.now + 2 + idx * 2;
+        if (kind === 'shutter') {
+          sched(at, 'HAL_SHUTTER', { frameNumber: fn, timestamp: 100000000 + fn * 33333333 });
+        } else if (kind === 'metadata') {
+          sched(at, 'HAL_RESULT_METADATA', { frameNumber: fn });
+        } else {
+          sched(at, 'HAL_RESULT_BUFFER', { frameNumber: fn, bufferId: bufferId, handle: freeHandle.id });
+        }
+      });
+    };
+
+    handlers.HAL_SHUTTER = function (ev, visual, entry) {
+      var fn = ev.data.frameNumber;
+      var ts = ev.data.timestamp;
+      var f = frameByNumber(fn);
+      if (!f || f.phase === 'flushed' || f.phase === 'settled') return;
+      f.lights.shutter.on = true;
+      f.lights.shutter.timestamp = ts;
+      f.lights.shutter.step = state.stepCount;
+      f.shutterTimestamp = ts;
+      f.lights.shutter.appNotified = true;
+      state.app.callbacks.push({
+        step: state.stepCount, kind: 'onCaptureStarted', requestId: f.requestId,
+        frameNumber: fn, burstId: f.burstId, timestamp: ts
+      });
+
+      var notes = [];
+      notes.push('HAL 调 ICameraDeviceCallback.notify([SHUTTER frameNumber=' + fn + ', timestamp=' + ts +
+        ' ns])。Camera3Device::notifyShutter() 按 frameNumber 在 mInFlightMap 找到账本，记录 shutterTimestamp，并立即回调 App 的 onCaptureStarted(resultExtras, timestamp)。shutter 是同步点。');
+      if (f.pendingMetadata && !f.resultQueued) {
+        f.pendingMetadata = false;
+        queueResultForApp(f);
+        notes.push('metadata 之前先到、缓存在 pendingMetadata → 现在 sendCaptureResult()：结果写入 mResultQueue（ANDROID_REQUEST_ID=resultExtras.requestId=' + f.requestId + '），下一步交给 FrameProcessorBase。');
+      }
+      if (f.pendingOutputBuffers.length > 0 && !f.bufferReleaseScheduled) {
+        scheduleSurfaceReturn(f);
+        notes.push('之前先到的 buffer 一直放在 pendingOutputBuffers（避免 App 在 onCaptureStarted 之前拿到图），现在才放行 → 下一步 returnBuffer() → Surface::queueBuffer()。');
+      }
+      if (checkComplete(f)) {
+        notes.push('三盏灯齐（shutter ✓ + metadata ✓ + output buffer ✓）→ removeInFlightRequestIfReadyLocked() 把 frameNumber=' + fn + ' 从 mInFlightMap 销账。');
+      } else if (f.phase === 'inflight') {
+        notes.push('账本还没齐，继续等：' + missingParts(f).join('、') + '。');
+      }
+      emit(entry, 'HAL notify(SHUTTER) · frameNumber=' + fn + '（shutter 灯亮 + App onCaptureStarted）', 'callback',
+        notes.join(''), [frameChip(fn), reqChip(f.requestId)]);
+      pulse(visual, 'hal_ledger_cb', 'notify SHUTTER', { stream: 'callback' });
+      pulse(visual, 'cdc_app', 'onCaptureStarted', { stream: 'callback', delay: 220 });
+      flash(visual, 'hal'); flash(visual, 'ledger'); flash(visual, 'cdc'); flash(visual, 'app');
+      if (f.pendingMetadata) { /* noop: already handled above */ }
+    };
+
+    handlers.HAL_RESULT_METADATA = function (ev, visual, entry) {
+      var fn = ev.data.frameNumber;
+      var f = frameByNumber(fn);
+      if (!f || f.phase === 'flushed' || f.phase === 'settled') return;
+      var transport = currentTransport();
+      state.fmq.result = { transport: transport, step: state.stepCount, frameNumber: fn };
+      f.haveResultMetadata = true;
+      f.lights.metadata.on = true;
+      f.lights.metadata.transport = transport;
+      f.lights.metadata.step = state.stepCount;
+
+      var notes = [];
+      if (transport === 'FMQ') {
+        notes.push('HAL 调 processCaptureResult([frameNumber=' + fn + ', result metadata])：结果 metadata 写入结果 FMQ（fmqResultSize>0），binder 只带长度。AidlCamera3Device::processOneCaptureResultLocked() 从结果 FMQ 读出并校验，交给 processCaptureResult()；按 frameNumber=' + fn + ' 找到账本 → haveResultMetadata=true，metadata 灯亮（最终结果 partial_result=1）。');
+      } else {
+        notes.push('本实验 FMQ 写满：HAL 把结果 metadata 内联在 result.result.metadata（fmqResultSize=0）。AidlCamera3Device 直接读内联字节数组，按 frameNumber=' + fn + ' 找到账本 → haveResultMetadata=true，metadata 灯亮（partial_result=1）。');
+      }
+      if (f.shutterTimestamp === 0) {
+        f.pendingMetadata = true;
+        notes.push('shutter 还没到 → metadata 先放进 pendingMetadata，暂不发 onResultReceived。');
+      } else if (!f.resultQueued) {
+        f.pendingMetadata = false;
+        queueResultForApp(f);
+        notes.push('shutter 已到 → sendCaptureResult() 把最终结果写入 mResultQueue（下一步 FrameProcessorBase 取走 → CameraDeviceClient → App onResultReceived）。');
+      }
+      if (checkComplete(f)) {
+        notes.push('三盏灯齐 → removeInFlightRequestIfReadyLocked() 把 frameNumber=' + fn + ' 从 mInFlightMap 销账。');
+      } else if (f.phase === 'inflight') {
+        notes.push('账本还没齐，继续等：' + missingParts(f).join('、') + '。');
+      }
+      emit(entry, 'HAL processCaptureResult（result metadata · ' + transportLabel(transport) + '）· frameNumber=' + fn + '（metadata 灯亮）', 'meta',
+        notes.join(''), [frameChip(fn), reqChip(f.requestId)]);
+      pulse(visual, 'hal_ledger_meta', transport === 'FMQ' ? '结果 FMQ metadata' : 'binder 内联 metadata', { stream: 'meta' });
+      flash(visual, 'hal'); flash(visual, 'ledger');
+    };
+
+    handlers.HAL_RESULT_BUFFER = function (ev, visual, entry) {
+      var fn = ev.data.frameNumber;
+      var bufferId = ev.data.bufferId;
+      var f = frameByNumber(fn);
+      if (!f || f.phase === 'flushed' || f.phase === 'settled') return;
+      var rec = recordByBufferId(bufferId);
+      var handleId = rec ? rec.handle : ev.data.handle;
+      var lookupNote = rec
+        ? 'BufferRecords::popInflightRequestBuffer(bufferId=' + bufferId + ') 命中 → 找回 handle=' + rec.handle + '（HAL 只传 bufferId，不传 handle）'
+        : '⚠ BufferRecords 里找不到 bufferId=' + bufferId;
+      if (rec) {
+        rec.state = 'popped';
+        rec.poppedAtStep = state.stepCount;
+        rec.usedByFrameNumber = fn;
+      }
+      var h = handleById(handleId);
+      if (h) h.state = 'popped';
+      state.hal.heldBuffers = state.hal.heldBuffers.filter(function (b) { return b.bufferId !== bufferId; });
+      state.hal.returnedBuffers.push({ bufferId: bufferId, handle: handleId, frameNumber: fn, step: state.stepCount });
+
+      f.buffersLeft = Math.max(0, f.buffersLeft - 1);
+      f.lights.buffer.on = true;
+      f.lights.buffer.bufferId = bufferId;
+      f.lights.buffer.handle = handleId;
+      f.lights.buffer.step = state.stepCount;
+      f.pendingOutputBuffers.push({ bufferId: bufferId, handle: handleId });
+
+      var notes = ['HAL 调 processCaptureResult([frameNumber=' + fn + ', outputBuffers=[{streamId=0, bufferId=' + bufferId + ', releaseFence}]])。AidlCamera3Device::processOneCaptureResultLocked() 用 ' + lookupNote +
+        '，填成 camera_stream_buffer_t；processCaptureResult() 按 frameNumber=' + fn + ' 找到账本，numBuffersLeft 1→0，output buffer 灯亮。'];
+      if (f.shutterTimestamp === 0) {
+        notes.push('shutter 还没到 → 这个 buffer 先放进 pendingOutputBuffers 暂存，不会立刻 Surface::queueBuffer()（否则 App 可能在 onCaptureStarted 之前就看到图像）。');
+      } else if (!f.bufferReleaseScheduled) {
+        scheduleSurfaceReturn(f);
+        notes.push('shutter 已到 → 立即放行到 Surface：下一步 returnBuffer() → Surface::queueBuffer()。');
+      }
+      if (checkComplete(f)) {
+        notes.push('三盏灯齐 → removeInFlightRequestIfReadyLocked() 把 frameNumber=' + fn + ' 从 mInFlightMap 销账。');
+      } else if (f.phase === 'inflight') {
+        notes.push('账本还没齐，继续等：' + missingParts(f).join('、') + '。');
+      }
+      emit(entry, 'HAL processCaptureResult（output buffer · bufferId=' + bufferId + ' → ' + handleId + '）· frameNumber=' + fn + '（buffer 灯亮）', 'buffer',
+        notes.join(''), [frameChip(fn), bufChip(bufferId), handleChip(handleId)]);
+      pulse(visual, 'hal_ledger_buf', 'bufferId=' + bufferId + ' → ' + handleId, { stream: 'buffer' });
+      flash(visual, 'hal'); flash(visual, 'bufrec'); flash(visual, 'ledger');
+    };
+
+    handlers.SURFACE_QUEUE = function (ev, visual, entry) {
+      var d = ev.data;
+      var f = frameByNumber(d.frameNumber);
+      if (f && f.phase === 'flushed') {
+        emit(entry, '已收尾 · 跳过 Surface::queueBuffer', 'system', '帧已按错误收尾，不再当作有效帧入队。', [frameChip(d.frameNumber)]);
+        return;
+      }
+      var rec = recordByBufferId(d.bufferId);
+      var handleId = rec ? rec.handle : d.handle;
+      state.surface.queued.push({
+        frameNumber: d.frameNumber, bufferId: d.bufferId, handle: handleId,
+        step: state.stepCount, timestamp: f ? f.shutterTimestamp : null
+      });
+      if (f) {
+        f.bufferQueuedToSurface = true;
+        f.bufferQueuedStep = state.stepCount;
+      }
+      if (rec) {
+        rec.state = 'returned';
+        rec.returnedAtStep = state.stepCount;
+      }
+      var h = handleById(handleId);
+      if (h) h.state = 'free';
+      var explain = 'shutter 已到，returnBuffer() → Camera3OutputStream::returnBufferLocked() → Surface::queueBuffer()：把 handle=' + handleId +
+        '（来自 bufferId=' + d.bufferId + '）的已填充 buffer 交给消费者（ImageReader / SurfaceView / encoder）。bufferId 的找回链路完成：' + d.bufferId + '→' + handleId +
+        '。简化：模拟中消费者立即释放，' + handleId + ' 回到空闲池可被下次 requestStreamBuffers 复用（真实释放要等消费者 release）。';
+      emit(entry, 'buffer 回到 Surface · Surface::queueBuffer()（' + handleId + '）· frameNumber=' + d.frameNumber, 'buffer', explain,
+        [frameChip(d.frameNumber), bufChip(d.bufferId), handleChip(handleId)]);
+      pulse(visual, 'ledger_surface', handleId + ' → Surface', { stream: 'buffer' });
+      flash(visual, 'ledger'); flash(visual, 'surface'); flash(visual, 'bufrec');
+    };
+
+    handlers.FP_PROCESS = function (ev, visual, entry) {
+      if (!state.queue.resultQueue.length) {
+        emit(entry, 'mResultQueue 为空', 'meta', 'FrameProcessorBase 没有取到结果。', []);
+        return;
+      }
+      var fn = state.queue.resultQueue.shift();
+      var f = frameByNumber(fn);
+      if (!f) return;
+      var transport = currentTransport();
+      state.fmq.appResult = { transport: transport, step: state.stepCount, frameNumber: fn };
+      f.resultToApp = true;
+      f.resultToAppTransport = transport;
+      f.resultToAppStep = state.stepCount;
+      state.app.callbacks.push({
+        step: state.stepCount, kind: 'onResultReceived', requestId: f.requestId,
+        frameNumber: fn, burstId: f.burstId, transport: transport
+      });
+      var explain = 'FrameProcessorBase 线程从 mResultQueue 取到 frameNumber=' + fn + ' 的 CaptureResult → processListeners() 回调 CameraDeviceClient::onResultAvailable()：' +
+        (transport === 'FMQ'
+          ? '把结果 metadata 写入 mResultMetadataQueue（结果 FMQ），binder 只传 fmqSize'
+          : '结果 FMQ 写满 → 回退内联 CameraMetadataNative 走 binder') +
+        ' → 调 App 的 onResultReceived(resultExtras{requestId=' + f.requestId + ', frameNumber=' + fn + ', burstId=' + f.burstId + '})。App 用 requestId 认“哪次请求”，用 frameNumber 认“哪一帧”。';
+      emit(entry, 'FrameProcessorBase → CameraDeviceClient → App onResultReceived · frameNumber=' + fn + '（' + transportLabel(transport) + '）', 'meta', explain,
+        [frameChip(fn), reqChip(f.requestId), burstChip(f.burstId)]);
+      pulse(visual, 'ledger_fp', 'mResultQueue', { stream: 'meta' });
+      pulse(visual, 'fp_cdc', 'onResultAvailable', { stream: 'meta', delay: 150 });
+      pulse(visual, 'cdc_app', transport === 'FMQ' ? 'onResultReceived · FMQ' : 'onResultReceived · 内联', { stream: 'meta', delay: 300 });
+      flash(visual, 'ledger'); flash(visual, 'fp'); flash(visual, 'cdc'); flash(visual, 'app');
+    };
+
+    handlers.HAL_ERROR = function (ev, visual, entry) {
+      var fn = ev.data.frameNumber;
+      var f = frameByNumber(fn);
+      // 设备错误：停止后续调度；事件队列里的未执行事件全部作废
+      queue.length = 0;
+
+      // 回滚已出队但尚未 registerInFlight 的帧（把请求放回队列）
+      state.frames.slice().forEach(function (fr) {
+        if (fr.phase === 'dequeued') {
+          if (fr.source === 'mRequestQueue' && fr.queueItem) state.queue.requestQueue.unshift(fr.queueItem);
+          else if (fr.source === 'mRepeatingRequests') state.queue.repeatingRoundsDone = Math.max(0, state.queue.repeatingRoundsDone - 1);
+          var req = requestById(fr.requestId);
+          if (req) {
+            var idx = req.frames.indexOf(fr.frameNumber);
+            if (idx >= 0) req.frames.splice(idx, 1);
+          }
+          fr.phase = 'rolled-back';
+          var fi = state.frames.indexOf(fr);
+          if (fi >= 0) state.frames.splice(fi, 1);
+        }
+      });
+      state.frames.forEach(function (fr) {
+        if (fr.phase === 'inflight') {
+          fr.phase = 'error-hold';
+          fr.error = { code: 'ERROR_DEVICE', step: state.stepCount, message: '设备错误态（ERROR）：等待 disconnect 收尾' };
+        }
+      });
+      if (f) {
+        f.phase = 'error-hold';
+        f.error = { code: 'ERROR_DEVICE', step: state.stepCount, message: 'HAL notify(ERROR_DEVICE) · 等待 disconnect 收尾' };
+      }
+      state.deviceState = 'ERROR';
+      state.app.callbacks.push({
+        step: state.stepCount, kind: 'onDeviceError', code: 'ERROR_DEVICE', frameNumber: fn
+      });
+
+      var heldText = state.hal.heldBuffers.map(function (b) { return 'bufferId=' + b.bufferId + '→' + b.handle; }).join('、') || '无';
+      var explain = 'HAL 调 notify([ERROR_DEVICE, frameNumber=' + fn + ']) 上报严重设备错误。Camera3Device::notifyError() 走 ERROR_CAMERA_DEVICE 分支（SET_ERR serious device error）：设备进入 ERROR 状态，通知 App onDeviceError(ERROR_DEVICE)；RequestThread 停止调度，队列里未提交的请求不再发 HAL。' +
+        '首帧账本三盏灯全灭并冻结；HAL 手里还握着 ' + heldText + '。真实流程接下来由 CameraService 做 flush / disconnect 收尾——点「disconnect 收尾 flushInflightRequests()」可观察按 bufferId 找回 handle 并以 ERROR / timestamp 0 归还。';
+      emit(entry, '⚠ HAL notify(ERROR_DEVICE) · frameNumber=' + fn + ' → 设备进入 ERROR 态', 'callback', explain,
+        [frameChip(fn), reqChip(f.requestId)]);
+      pulse(visual, 'hal_ledger_cb', 'notify ERROR_DEVICE', { stream: 'callback' });
+      pulse(visual, 'cdc_app', 'onDeviceError', { stream: 'callback', delay: 220 });
+      flash(visual, 'hal'); flash(visual, 'ledger'); flash(visual, 'cdc'); flash(visual, 'app');
+    };
+
+    handlers.DISCONNECT_CLEANUP = function (ev, visual, entry) {
+      var act = activeFrames();
+      if (!act.length) {
+        emit(entry, 'disconnect 收尾 · 没有在途账本', 'system', 'mInFlightMap 里没有需要收尾的帧。', []);
+        return;
+      }
+      queue.length = 0;
+      var seen = {};
+      var items = [];
+      function addItem(bufferId, handle, frameNumber) {
+        if (seen[bufferId]) return;
+        seen[bufferId] = true;
+        items.push({ bufferId: bufferId, handle: handle, frameNumber: frameNumber });
+      }
+      act.forEach(function (f) {
+        f.pendingOutputBuffers.forEach(function (b) { addItem(b.bufferId, b.handle, f.frameNumber); });
+      });
+      state.bufferRecords.records.forEach(function (rec) {
+        if (rec.state === 'held-by-HAL' || rec.state === 'popped') {
+          var fn = rec.usedByFrameNumber != null ? rec.usedByFrameNumber : rec.requestedDuringFrame;
+          addItem(rec.bufferId, rec.handle, fn);
+        }
+      });
+      items.forEach(function (it) {
+        var rec = recordByBufferId(it.bufferId);
+        if (rec) { rec.state = 'flushed'; rec.flushedAtStep = state.stepCount; }
+        var h = handleById(it.handle);
+        if (h) h.state = 'free';
+        state.surface.canceled.push({
+          bufferId: it.bufferId, handle: it.handle, frameNumber: it.frameNumber,
+          status: 'ERROR', timestamp: 0, step: state.stepCount
+        });
+      });
+      state.hal.heldBuffers = [];
+      state.queue.resultQueue.length = 0;
+      act.forEach(function (f) {
+        f.pendingOutputBuffers.length = 0;
+        f.pendingMetadata = false;
+        f.phase = 'flushed';
+        f.flushedAtStep = state.stepCount;
+        f.flushNote = 'disconnect → flushInflightRequests()：按 bufferId 找回 handle，ERROR / timestamp 0 归还';
+      });
+      state.deviceState = 'DISCONNECTED';
+
+      var cancelText = items.length
+        ? items.map(function (it) { return 'bufferId=' + it.bufferId + '→' + it.handle + (it.frameNumber != null ? '（frame#' + it.frameNumber + '）' : ''); }).join('、')
+        : '无未归还 buffer';
+      var explain = 'HAL close() 之后，Camera3Device::flushInflightRequests() 做兜底收尾（注意：普通 flush() 不走这里，它只清请求队列并调 HAL 的 flush()）。' +
+        '先把 mInFlightMap 里缓存的 buffer 还回，再按 bufferId / (frameNumber, streamId) 从 BufferRecords 找回 HAL 尚未归还的 handle：' + cancelText +
+        '；以 ERROR / timestamp 0 调 cancelBuffer 归还——不算有效帧，不会 Surface::queueBuffer()。' + act.length + ' 帧从在途账本清出。';
+      emit(entry, 'disconnect 收尾 · flushInflightRequests()（' + act.length + ' 帧，取消 ' + items.length + ' 个 buffer）', 'system', explain,
+        items.map(function (it) { return bufChip(it.bufferId); }).concat(items.map(function (it) { return handleChip(it.handle); })));
+      pulse(visual, 'bell_ret', '按 bufferId 找回 handle', { stream: 'buffer' });
+      pulse(visual, 'ledger_surface', 'ERROR / ts=0 cancelBuffer', { stream: 'buffer', delay: 200 });
+      flash(visual, 'ledger'); flash(visual, 'bufrec'); flash(visual, 'surface');
+    };
+
+    // ---------- 结果判定 ----------
+    function missingText(f) {
+      var parts = [];
+      if (!f.lights.metadata.on) parts.push('缺 result metadata（processCaptureResult）');
+      if (!f.lights.shutter.on) parts.push('缺 notify(SHUTTER)');
+      if (!f.lights.buffer.on) parts.push('缺 output buffer 归还（processCaptureResult 里的 bufferId）');
+      return parts.length ? parts.join('、') : '等待收尾';
+    }
+
+    function updateOutcome() {
+      var pending = queue.length;
+      var vis = visibleActiveFrames();
+      var act = activeFrames();
+      var settled = state.frames.filter(function (f) { return f.phase === 'settled'; }).length;
+      var flushed = state.frames.filter(function (f) { return f.phase === 'flushed'; }).length;
+      if (pending > 0 && state.stepCount === 0) {
+        state.outcome = { kind: 'idle', text: '尚未开始：点「单步」或「播放」开始实验（队列里已装好第 1 个事件：App 提交请求）。' };
+        return;
+      }
+      if (pending > 0) {
+        state.outcome = {
+          kind: 'running',
+          text: '事件队列还有 ' + pending + ' 个事件；在途/待登记 ' + vis.length + ' 帧，已销账 ' + settled + ' 帧。'
+        };
+        return;
+      }
+      if (act.length > 0) {
+        if (state.deviceState === 'ERROR') {
+          state.outcome = {
+            kind: 'error',
+            text: '设备处于 ERROR 态：账本还有 ' + act.length + ' 帧冻结，HAL 持有 ' + state.hal.heldBuffers.length +
+              ' 个 buffer。点「disconnect 收尾 flushInflightRequests()」观察按 bufferId 找回 handle 并以 ERROR / timestamp 0 归还。'
+          };
+        } else {
+          state.outcome = {
+            kind: 'stuck',
+            text: '事件队列已空，但账本还有 ' + act.length + ' 帧未销账 → 卡住了：' + missingText(act[0]) +
+              '。缺失的回调不会再来；可重置换故障，或点「disconnect 收尾」看 buffer 如何按 bufferId 找回并以 ERROR / timestamp 0 归还。'
+          };
+        }
+        return;
+      }
+      if (settled > 0 || flushed > 0) {
+        var parts = [];
+        if (settled) parts.push(settled + ' 帧正常销账（三灯齐 → 结果到 App、buffer 到 Surface）');
+        if (flushed) parts.push(flushed + ' 帧按 ERROR / timestamp 0 收尾');
+        state.outcome = {
+          kind: (flushed > 0 && settled === 0) ? 'error' : 'complete',
+          text: '实验结束：' + parts.join('，') + '。' + (state.deviceState === 'DISCONNECTED' ? '设备已 disconnect。' : '')
+        };
+        return;
+      }
+      if (state.deviceState === 'ERROR') {
+        state.outcome = { kind: 'error', text: '设备处于 ERROR 态（没有在途帧）。' };
+        return;
+      }
+      state.outcome = { kind: 'idle', text: '尚未开始：点「单步」或「播放」开始实验。' };
+    }
+
+    // ---------- 探针 ----------
+    function heldText() {
+      if (!state.hal.heldBuffers.length) return '无';
+      return state.hal.heldBuffers.map(function (b) { return 'bufferId=' + b.bufferId + '→' + b.handle; }).join('、');
+    }
+    function lightsSummary(f) {
+      return 'metadata ' + (f.lights.metadata.on ? '✓' : '✗') + ' / shutter ' + (f.lights.shutter.on ? '✓' : '✗') + ' / buffer ' + (f.lights.buffer.on ? '✓' : '✗');
+    }
+    function phaseLabel(p) {
+      return ({ dequeued: '已出队 · 待登记账本', inflight: '在途（mInFlightMap）', settled: '已销账', 'error-hold': 'ERROR 冻结', flushed: '已收尾（flushed）' })[p] || p;
+    }
+
+    function probeWire(id) {
+      var w = WIRES[id];
+      if (!w) return null;
+      var last = state.wires[id];
+      var lines = [
+        ['流类型', STREAM_INFO[w.stream].label],
+        ['方向', w.dir],
+        ['最近信号', last ? ('第 ' + last.step + ' 步 · ' + (last.label || w.title)) : '尚无信号']
+      ];
+      if (id === 'rt_hal') {
+        lines.push(['metadata 传输', transportLabel(state.fmq.request.transport) + (state.fmq.request.step ? '（第 ' + state.fmq.request.step + ' 步）' : '') + (cfg.fmqFull ? ' · FMQ 写满回退' : '')]);
+      } else if (id === 'bell' || id === 'bell_ret') {
+        lines.push(['按铃次数', String(state.hal.bellCount)]);
+        lines.push(['HAL 手持', heldText()]);
+      } else if (id === 'rt_bufslot') {
+        lines.push(['流 0 模式', 'HAL-managed：请求里只有空位（buffer=null、bufferId=0）']);
+      } else if (id === 'hal_ledger_meta') {
+        lines.push(['结果 metadata 传输', transportLabel(state.fmq.result.transport) + (state.fmq.result.step ? '（第 ' + state.fmq.result.step + ' 步）' : '')]);
+      } else if (id === 'ledger_fp') {
+        lines.push(['mResultQueue 待取', state.queue.resultQueue.length + ' 帧']);
+      } else if (id === 'fp_cdc') {
+        lines.push(['已投递 App', state.frames.filter(function (f) { return f.resultToApp; }).length + ' 帧']);
+      } else if (id === 'cdc_app') {
+        lines.push(['App 回调总数', state.app.callbacks.length + ' 次']);
+      } else if (id === 'ledger_surface') {
+        lines.push(['Surface 收帧', state.surface.queued.length + ' 帧；cancel ' + state.surface.canceled.length + ' 次']);
+      }
+      return {
+        target: 'wire:' + id, kind: 'wire', badge: '导线探针 · ' + STREAM_INFO[w.stream].label,
+        title: w.title + '（' + w.dir + '）', lines: lines, note: w.desc
+      };
+    }
+
+    function probeNode(id) {
+      var n = NODES[id];
+      if (!n) return null;
+      var lines = [];
+      if (id === 'app') {
+        var cbCounts = {};
+        state.app.callbacks.forEach(function (c) { cbCounts[c.kind] = (cbCounts[c.kind] || 0) + 1; });
+        var cbText = Object.keys(cbCounts).map(function (k) { return k + ' ×' + cbCounts[k]; }).join('，') || '尚无回调';
+        lines.push(['请求类型', REQUEST_TYPE_INFO[cfg.requestType] + (cfg.requestType === 'repeating' ? '（' + cfg.repeatRounds + ' 轮）' : cfg.requestType === 'burst' ? '（' + cfg.burstCount + ' 帧）' : '')]);
+        lines.push(['已提交', state.requests.length + ' 次 submitRequestList']);
+        lines.push(['已收到回调', cbText]);
+        lines.push(['Surface 已收帧', state.surface.queued.length + ' 帧；cancel ' + state.surface.canceled.length + ' 次']);
+        lines.push(['HAL 故障注入', FAULT_INFO[cfg.fault].label]);
+      } else if (id === 'cdc') {
+        lines.push(['mRequestIdCounter', '下一个 requestId = ' + state.counters.nextRequestId]);
+        lines.push(['已分配 requestId', state.requests.map(function (r) { return '#' + r.requestId + '（' + r.type + '）'; }).join('、') || '尚无']);
+        lines.push(['streamMap', 'Surface S0 → {streamId: 0, surfaceId: 0}']);
+        lines.push(['configuredOutputs', '[0]；OUTPUT_STREAMS 写入 settings[0]']);
+        lines.push(['结果回传', transportLabel(state.fmq.appResult.transport) + (state.fmq.appResult.step ? '（第 ' + state.fmq.appResult.step + ' 步）' : '尚未投递')]);
+      } else if (id === 'queue') {
+        lines.push(['mRequestQueue', state.queue.requestQueue.length ? state.queue.requestQueue.map(function (it) { return 'req' + it.requestId + '/burst' + it.burstId; }).join('、') : '空']);
+        lines.push(['mRepeatingRequests', state.queue.repeatingRequests.length
+          ? ('模板 req' + state.queue.repeatingRequests[0].requestId + '/burst' + state.queue.repeatingRequests[0].burstId + ' · 已取 ' + state.queue.repeatingRoundsDone + '/' + cfg.repeatRounds + ' 轮' + (state.queue.repeatingRoundsDone >= cfg.repeatRounds ? '（模拟停止；真实 CFW 会继续循环）' : ''))
+          : '空']);
+      } else if (id === 'rt') {
+        lines.push(['mFrameNumber', '下一个 = ' + state.counters.nextFrameNumber + '（已分配 ' + state.counters.nextFrameNumber + ' 个）']);
+        lines.push(['最近出队', state.frames.length ? 'frameNumber=' + state.frames[state.frames.length - 1].frameNumber : '尚无']);
+        lines.push(['HAL-managed 准备', 'output_buffers[0] = {streamId: 0, buffer: null, bufferId: 0}（空位）']);
+        lines.push(['已登记账本', state.frames.filter(function (f) { return f.phase !== 'dequeued' && f.phase !== 'rolled-back'; }).length + ' 帧']);
+      } else if (id === 'hal') {
+        lines.push(['已收请求帧', state.hal.received.length ? state.hal.received.map(function (fn) { return 'frame#' + fn; }).join('、') : '尚无']);
+        lines.push(['requestStreamBuffers 按铃', state.hal.bellCount + ' 次']);
+        lines.push(['手持 buffer', heldText()]);
+        lines.push(['返回顺序', ORDER_INFO[cfg.halOrder].label]);
+        lines.push(['已归还 buffer', state.hal.returnedBuffers.length ? state.hal.returnedBuffers.map(function (b) { return 'bufferId=' + b.bufferId + '→' + b.handle + '（frame#' + b.frameNumber + '）'; }).join('、') : '无']);
+      } else if (id === 'fmq') {
+        lines.push(['FMQ 开关', cfg.fmqFull ? '写满 → 回退 binder 内联' : 'FMQ 正常']);
+        lines.push(['请求 FMQ', transportLabel(state.fmq.request.transport) + (state.fmq.request.step ? '（第 ' + state.fmq.request.step + ' 步 · frame#' + state.fmq.request.frameNumber + '）' : '尚未写入')]);
+        lines.push(['结果 FMQ', transportLabel(state.fmq.result.transport) + (state.fmq.result.step ? '（第 ' + state.fmq.result.step + ' 步 · frame#' + state.fmq.result.frameNumber + '）' : '尚未写入')]);
+        lines.push(['App 结果 FMQ', transportLabel(state.fmq.appResult.transport) + (state.fmq.appResult.step ? '（第 ' + state.fmq.appResult.step + ' 步 · frame#' + state.fmq.appResult.frameNumber + '）' : '尚未写入')]);
+      } else if (id === 'bufrec') {
+        state.bufferRecords.records.forEach(function (r) {
+          lines.push(['bufferId ' + r.bufferId, 'handle ' + r.handle + ' · stream 0 · ' + r.state + ' · 登记于第 ' + r.registeredAtStep + ' 步']);
+        });
+        if (!state.bufferRecords.records.length) lines.push(['记录', '尚无 bufferId（等 HAL 按铃 requestStreamBuffers）']);
+        lines.push(['handle 池', state.bufferRecords.handles.map(function (h) { return h.id + ':' + h.state; }).join(' · ')]);
+        lines.push(['max_buffers', String(state.maxBuffers)]);
+      } else if (id === 'ledger') {
+        var act = visibleActiveFrames();
+        if (!act.length) lines.push(['mInFlightMap', '空']);
+        act.forEach(function (f) {
+          lines.push(['frame#' + f.frameNumber, lightsSummary(f) + ' · buffersLeft=' + f.buffersLeft + ' · ' + phaseLabel(f.phase)]);
+        });
+        lines.push(['已销账', state.frames.filter(function (f) { return f.phase === 'settled'; }).length + ' 帧；已错误收尾 ' + state.frames.filter(function (f) { return f.phase === 'flushed'; }).length + ' 帧']);
+      } else if (id === 'fp') {
+        lines.push(['mResultQueue', state.queue.resultQueue.length ? state.queue.resultQueue.map(function (fn) { return 'frame#' + fn; }).join('、') : '空']);
+        lines.push(['已投递 App', state.frames.filter(function (f) { return f.resultToApp; }).map(function (f) { return 'frame#' + f.frameNumber + '（' + transportLabel(f.resultToAppTransport) + '）'; }).join('、') || '尚无']);
+      } else if (id === 'surface') {
+        lines.push(['已 queueBuffer', state.surface.queued.length ? state.surface.queued.map(function (q) { return 'frame#' + q.frameNumber + ' ← ' + q.handle + '（bufferId=' + q.bufferId + '，第 ' + q.step + ' 步）'; }).join('、') : '尚无']);
+        lines.push(['已 cancel（ERROR/ts=0）', state.surface.canceled.length ? state.surface.canceled.map(function (q) { return (q.frameNumber != null ? 'frame#' + q.frameNumber : '—') + ' ← ' + q.handle + '（bufferId=' + q.bufferId + '，ts=0）'; }).join('、') : '无']);
+      }
+      return { target: 'node:' + id, kind: 'node', badge: '元件探针', title: n.title, lines: lines, note: n.desc };
+    }
+
+    function probeToken(type, rest) {
+      if (type === 'frame') {
+        var fn = parseInt(rest, 10);
+        var f = frameByNumber(fn);
+        if (!f) return null;
+        var lines = [
+          ['frameNumber', String(f.frameNumber) + '（RequestThread 出队时分配，mInFlightMap 的 key）'],
+          ['requestId', String(f.requestId) + '（CameraDeviceClient 分配）'],
+          ['burstId', String(f.burstId)],
+          ['轮次', f.round ? ('第 ' + f.round + ' 轮') : '—'],
+          ['状态', phaseLabel(f.phase)],
+          ['metadata 灯', f.lights.metadata.on ? ('亮 · ' + transportLabel(f.lights.metadata.transport) + ' · 第 ' + f.lights.metadata.step + ' 步') : '灭' + (f.pendingMetadata ? '（pendingMetadata）' : '')],
+          ['shutter 灯', f.lights.shutter.on ? ('亮 · ts=' + f.lights.shutter.timestamp + ' ns · 第 ' + f.lights.shutter.step + ' 步 · onCaptureStarted') : '灭'],
+          ['output buffer 灯', f.lights.buffer.on ? ('亮 · bufferId=' + f.lights.buffer.bufferId + ' → ' + f.lights.buffer.handle + ' · 第 ' + f.lights.buffer.step + ' 步') : '灭'],
+          ['numBuffersLeft', String(f.buffersLeft) + ' / ' + f.totalBuffers],
+          ['pendingOutputBuffers', f.pendingOutputBuffers.length ? f.pendingOutputBuffers.map(function (b) { return 'bufferId=' + b.bufferId + '→' + b.handle; }).join('、') : (f.bufferReleaseScheduled ? '已放行（安排 queueBuffer）' : '空')],
+          ['结果交付', f.resultToApp ? ('已到 App onResultReceived（' + transportLabel(f.resultToAppTransport) + '，第 ' + f.resultToAppStep + ' 步）') : (f.resultQueued ? '在 mResultQueue 排队（第 ' + f.resultQueuedStep + ' 步）' : '未入队')],
+          ['buffer 交付', f.bufferQueuedToSurface ? ('已 Surface::queueBuffer（第 ' + f.bufferQueuedStep + ' 步）') : (f.bufferReleaseScheduled ? '已安排 queueBuffer' : '未放行')]
+        ];
+        if (f.settledAtStep) lines.push(['销账', '第 ' + f.settledAtStep + ' 步（三灯齐）']);
+        if (f.error) lines.push(['错误', f.error.code + ' · ' + f.error.message]);
+        if (f.flushNote) lines.push(['收尾', f.flushNote]);
+        var chips = [reqChip(f.requestId), burstChip(f.burstId)];
+        if (f.lights.buffer.bufferId != null) { chips.push(bufChip(f.lights.buffer.bufferId)); chips.push(handleChip(f.lights.buffer.handle)); }
+        return {
+          target: 'token:frame:' + fn, kind: 'token', badge: '编号探针 · frameNumber', title: 'frameNumber = ' + fn, lines: lines, chips: chips,
+          note: 'frameNumber 是 RequestThread 出队时分配的帧流水号，HAL 的 processCaptureResult / notify(SHUTTER/ERROR) 都按它找 InFlightRequest；它和 App 的 requestId 是两套编号。'
+        };
+      }
+      if (type === 'request') {
+        var rid = parseInt(rest, 10);
+        var r = requestById(rid);
+        if (!r) return null;
+        var rl = [
+          ['requestId', String(r.requestId) + '（由 CameraDeviceClient 分配）'],
+          ['类型', r.type + (r.streaming ? '（streaming=true）' : '（streaming=false）')],
+          ['计划帧数', String(r.plannedFrames) + (r.type === 'repeating' ? ' 轮' : ' 帧')],
+          ['已出队帧', r.frames.length ? r.frames.map(function (fn) { var f = frameByNumber(fn); return 'frame#' + fn + (f ? '（' + phaseLabel(f.phase) + '）' : ''); }).join('、') : '尚无']
+        ];
+        return {
+          target: 'token:request:' + rid, kind: 'token', badge: '编号探针 · requestId', title: 'requestId = ' + rid,
+          lines: rl, chips: r.frames.slice(0, 6).map(function (fn) { return frameChip(fn); }),
+          note: 'requestId 是 App 侧主键（订单号）：由 CameraDeviceClient::mRequestIdCounter++ 分配，一次 submitRequestList 共用一个，可一对多（burst 多帧共用；repeating 每轮新帧共用同一模板 requestId）。结果里的 CaptureResultExtras 同时带 requestId 和 frameNumber。'
+        };
+      }
+      if (type === 'burst') {
+        var bid = parseInt(rest, 10);
+        var bf = state.frames.filter(function (f) { return f.burstId === bid; });
+        if (!bf.length) return null;
+        var bl = [['burstId', String(bid)], ['说明', '同一个 requestId 下第 ' + bid + ' 帧（convertMetadataListToRequestListLocked() 按 list 顺序递增）']];
+        bf.forEach(function (f) {
+          bl.push(['frame#' + f.frameNumber, 'requestId=' + f.requestId + ' · ' + phaseLabel(f.phase) + ' · ' + lightsSummary(f)]);
+        });
+        return {
+          target: 'token:burst:' + bid, kind: 'token', badge: '编号探针 · burstId', title: 'burstId = ' + bid, lines: bl,
+          chips: bf.map(function (f) { return frameChip(f.frameNumber); }),
+          note: 'burstId 只在 burst 内区分第几帧（0、1、…）；repeating 每轮复用模板，burstId 一直是 0，靠新 frameNumber 区分每一轮。'
+        };
+      }
+      if (type === 'buffer') {
+        var bid2 = parseInt(rest, 10);
+        var rec = recordByBufferId(bid2);
+        if (!rec) return null;
+        var stateName = ({ 'held-by-HAL': 'HAL 持有（已返回给 HAL，未归还）', popped: '框架已从 HAL 收回（暂存/待 Surface）', returned: '已随 Surface::queueBuffer 回到 Surface', flushed: 'disconnect 收尾：ERROR / timestamp 0 归还' })[rec.state] || rec.state;
+        var lines2 = [
+          ['bufferId', String(rec.bufferId) + '（BufferRecords 分配）'],
+          ['handle', rec.handle + '（BufferRecords 找回）'],
+          ['streamId', String(rec.streamId)],
+          ['状态', stateName],
+          ['登记', '第 ' + rec.registeredAtStep + ' 步 · requestStreamBuffers()'],
+          ['HAL 归还', rec.poppedAtStep != null ? ('第 ' + rec.poppedAtStep + ' 步 · popInflightRequestBuffer → handle ' + rec.handle) : '尚未归还'],
+          ['Surface / 收尾', rec.returnedAtStep != null ? ('第 ' + rec.returnedAtStep + ' 步 · Surface::queueBuffer') : (rec.flushedAtStep != null ? ('第 ' + rec.flushedAtStep + ' 步 · flushInflightRequests ERROR/ts=0') : '未发生')],
+          ['用于帧', rec.usedByFrameNumber != null ? 'frameNumber=' + rec.usedByFrameNumber : ('曾为 frame#' + rec.requestedDuringFrame + ' 申请（buffer 本身不绑定帧）')]
+        ];
+        return {
+          target: 'token:buffer:' + bid2, kind: 'token', badge: '编号探针 · bufferId', title: 'bufferId = ' + bid2 + ' → ' + rec.handle,
+          lines: lines2, chips: [handleChip(rec.handle)].concat(rec.usedByFrameNumber != null ? [frameChip(rec.usedByFrameNumber)] : []),
+          note: 'bufferId 是 HAL-managed buffer 的编号：HAL 用 requestStreamBuffers 拿到 StreamBuffer{bufferId, handle}，归还时只在 processCaptureResult / returnStreamBuffers 里带 bufferId，框架用 BufferRecords 找回 handle。它不参与 metadata 对账。'
+        };
+      }
+      if (type === 'handle') {
+        var h = handleById(rest);
+        if (!h) return null;
+        var recs = state.bufferRecords.records.filter(function (r) { return r.handle === h.id; });
+        var lines3 = [
+          ['handle', h.id + '（模拟的 gralloc buffer 句柄）'],
+          ['当前状态', h.state],
+          ['历史 bufferId', recs.length ? recs.map(function (r) { return 'bufferId=' + r.bufferId + '（' + r.state + '）'; }).join('、') : '尚未分配过']
+        ];
+        return {
+          target: 'token:handle:' + h.id, kind: 'token', badge: '编号探针 · handle', title: 'handle = ' + h.id, lines: lines3,
+          chips: recs.map(function (r) { return bufChip(r.bufferId); }),
+          note: 'handle 是 gralloc buffer 句柄的简化编号（h1..h4，模拟 BufferQueue 的 max_buffers=4 个空位）。HAL-managed 路径下 HAL 不直接传 handle，而是传 bufferId，由 BufferRecords 在框架侧映射。'
+        };
+      }
+      return null;
+    }
+
+    function getProbe(target) {
+      if (!target) return null;
+      var parts = String(target).split(':');
+      if (parts[0] === 'wire') return probeWire(parts[1]);
+      if (parts[0] === 'node') return probeNode(parts[1]);
+      if (parts[0] === 'token') return probeToken(parts[1], parts.slice(2).join(':'));
+      return null;
+    }
+
+    // ---------- 调度与单步 ----------
+    function pendingEvents() { return queue.length; }
+    function activeCount() { return activeFrames().length; }
+    function canCleanup() {
+      if (!activeFrames().length) return false;
+      return queue.length === 0 || state.deviceState === 'ERROR';
+    }
+    function enqueueCleanup() {
+      if (!canCleanup()) return false;
+      sched(state.now, 'DISCONNECT_CLEANUP', {});
+      updateOutcome();
+      return true;
+    }
+
+    function step() {
+      updateOutcome();
+      if (!queue.length) {
+        return { done: true, logEntry: null, visual: { pulses: [], flash: [], bell: false }, outcome: state.outcome, remaining: 0 };
+      }
+      var bestIdx = 0;
+      for (var i = 1; i < queue.length; i++) {
+        var a = queue[i], b = queue[bestIdx];
+        if (a.at < b.at || (a.at === b.at && a.seq < b.seq)) bestIdx = i;
+      }
+      var ev = queue.splice(bestIdx, 1)[0];
+      state.now = ev.at;
+      state.stepCount++;
+      var visual = { pulses: [], flash: [], bell: false };
+      var entry = { step: state.stepCount, type: ev.type, at: ev.at, title: '', stream: 'system', explain: '', chips: [] };
+      var h = handlers[ev.type];
+      if (h) h(ev, visual, entry);
+      else emit(entry, ev.type, 'system', '未知事件', []);
+      state.lastEvent = { step: entry.step, type: ev.type, title: entry.title };
+      log.push(entry);
+      state.wires = state.wires; // no-op（保留引用）
+      updateOutcome();
+      return { done: queue.length === 0, logEntry: entry, visual: visual, outcome: state.outcome, remaining: queue.length };
+    }
+
+    function runAll(limit) {
+      var max = limit || 400;
+      var count = 0;
+      while (queue.length && count < max) { step(); count++; }
+      return { steps: count, outcome: state.outcome, remaining: queue.length };
+    }
+
+    // 初始事件：App 提交（t=1）
+    sched(1, 'APP_SUBMIT', {});
+    updateOutcome();
+
+    function cloneData(v) { return JSON.parse(JSON.stringify(v)); }
+    // 上一步 / 回看：完整快照（含事件队列、log、计数器与 state）
+    function snapshot() {
+      return cloneData({ queue: queue, seqCounter: seqCounter, log: log, state: state });
+    }
+    function restore(snap) {
+      if (!snap) return false;
+      var copy = cloneData(snap);
+      queue = copy.queue;
+      seqCounter = copy.seqCounter;
+      log = copy.log;
+      state = copy.state;
+      return true;
+    }
+
+    var api = {
+      config: cfg,
+      step: step,
+      runAll: runAll,
+      pendingEvents: pendingEvents,
+      activeCount: activeCount,
+      canCleanup: canCleanup,
+      enqueueCleanup: enqueueCleanup,
+      getProbe: getProbe,
+      snapshot: snapshot,
+      restore: restore
+    };
+    Object.defineProperty(api, 'state', { get: function () { return state; }, enumerable: true });
+    Object.defineProperty(api, 'log', { get: function () { return log; }, enumerable: true });
+    return api;
+  }
+
+  root.CFWSim = {
+    createSim: createSim,
+    normalizeConfig: normalizeConfig,
+    PRESETS: PRESETS,
+    DEFAULT_CONFIG: DEFAULT_CONFIG,
+    REQUEST_TYPE_INFO: REQUEST_TYPE_INFO,
+    STREAM_INFO: STREAM_INFO,
+    ORDER_INFO: ORDER_INFO,
+    FAULT_INFO: FAULT_INFO,
+    WIRES: WIRES,
+    NODES: NODES
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+/* KERNEL_END */
+</script>
+
+<!-- ============================================================
+     UI 层：只负责渲染状态、播放脉冲、探针与交互（不含模拟规则）
+     ============================================================ -->
+<script id="ui">
+(function () {
+  'use strict';
+  var K = window.CFWSim;
+  var sim = null;
+  var currentPresetId = 'single';
+  var probeTarget = null;
+  var playing = false;
+  var playTimer = null;
+  var speedMs = 950;
+  var bellTimer = null;
+  var flashTimers = {};
+  // 历史回看：historySnaps[k] = 第 k 步后的完整快照；historyVisuals[k] = 产生第 k 步的 visual
+  var historySnaps = [];
+  var historyVisuals = [];
+
+  function $(sel) { return document.querySelector(sel); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function transportLabel(t) { return t === 'FMQ' ? 'FMQ' : 'binder 内联'; }
+
+  // 电路板导线路径（1720×1040 宽板布局：HAL 右上、账本中左、BufferRecords 右下，三路返回线走右侧并行通道）
+  var WIRE_PATHS = {
+    app_cdc:        'M 224 88 H 370',
+    cdc_app:        'M 370 178 H 224',
+    cdc_queue:      'M 610 98 H 760',
+    queue_rt:       'M 870 140 V 190',
+    rt_hal:         'M 980 232 H 1012 V 112 H 1140',
+    rt_bufslot:     'M 980 288 H 1038 V 180 H 1140',
+    bell:           'M 1280 360 V 600',
+    bell_ret:       'M 1320 600 V 360',
+    hal_ledger_meta:'M 1140 244 H 1064 V 510 H 940',
+    hal_ledger_buf: 'M 1140 282 H 1090 V 590 H 940',
+    hal_ledger_cb:  'M 1140 320 H 1116 V 670 H 940',
+    ledger_fp:      'M 430 730 V 850',
+    ledger_surface: 'M 820 730 V 850',
+    fp_cdc:         'M 300 915 H 250 V 310 H 440 V 250'
+  };
+
+  // 每条导线的本步数据流标签落点（大号说明框尽量放在导线旁的空位，避免盖住线条）
+  // place: 'left' / 'right' 表示以 x 为导线锚点，把标签放在它的左/右侧（gap 为间距）
+  var WIRE_TAG_POS = {
+    app_cdc:        { x: 297, y: 58,  arrow: '→', maxW: 172 },
+    cdc_app:        { x: 297, y: 136, arrow: '←', maxW: 172 },
+    cdc_queue:      { x: 685, y: 58,  arrow: '→', maxW: 170 },
+    queue_rt:       { x: 870, y: 165, arrow: '↓', maxW: 170, place: 'left', gap: 10 },
+    rt_hal:         { x: 1060, y: 74, arrow: '→', maxW: 170 },
+    rt_bufslot:     { x: 950, y: 352, arrow: '→', maxW: 190 },
+    bell:           { x: 1320, y: 408, arrow: '↓', maxW: 250, place: 'right', gap: 12 },
+    bell_ret:       { x: 1320, y: 520, arrow: '↑', maxW: 250, place: 'right', gap: 12 },
+    hal_ledger_meta:{ x: 1116, y: 386, arrow: '↓', maxW: 220, place: 'right', gap: 12 },
+    hal_ledger_buf: { x: 1116, y: 468, arrow: '↓', maxW: 220, place: 'right', gap: 12 },
+    hal_ledger_cb:  { x: 1116, y: 550, arrow: '↓', maxW: 220, place: 'right', gap: 12 },
+    ledger_fp:      { x: 430, y: 790, arrow: '↓', maxW: 230, place: 'right', gap: 12 },
+    ledger_surface: { x: 820, y: 790, arrow: '↓', maxW: 230, place: 'right', gap: 12 },
+    fp_cdc:         { x: 345, y: 282, arrow: '↑', maxW: 240 }
+  };
+
+  // 事件类型 → 主模块（第一个，用「当前运行」强高亮）+ 本步相关模块（次级亮边）
+  var STEP_FOCUS = {
+    APP_SUBMIT: ['app'],
+    CDC_TRANSLATE: ['cdc'],
+    QUEUE_ENQUEUE: ['queue'],
+    RT_DEQUEUE: ['rt', 'queue'],
+    RT_PREPARE: ['rt', 'ledger'],
+    AIDL_SUBMIT: ['rt', 'hal'],
+    HAL_RECV: ['hal'],
+    HAL_REQ_BUFFER: ['hal', 'bufrec', 'surface'],
+    HAL_SHUTTER: ['hal', 'ledger', 'cdc', 'app'],
+    HAL_RESULT_METADATA: ['hal', 'ledger'],
+    HAL_RESULT_BUFFER: ['hal', 'bufrec', 'ledger'],
+    SURFACE_QUEUE: ['surface', 'ledger', 'bufrec'],
+    FP_PROCESS: ['fp', 'ledger', 'cdc', 'app'],
+    HAL_ERROR: ['hal', 'ledger', 'cdc', 'app'],
+    DISCONNECT_CLEANUP: ['ledger', 'bufrec', 'surface']
+  };
+
+  var NODE_SHORT = {
+    app: 'App', cdc: 'Client', queue: '请求队列', rt: 'RequestThread',
+    hal: 'HAL', fmq: 'FMQ', bufrec: 'BufferRecords', ledger: '账本',
+    fp: 'FrameProcessor', surface: 'Surface'
+  };
+
+  var NODE_FULL = {
+    app: 'App', cdc: 'CameraDeviceClient', queue: 'Camera3Device 队列', rt: 'RequestThread',
+    hal: 'Camera HAL', fmq: 'FMQ', bufrec: 'BufferRecords', ledger: 'InFlightRequest 账本',
+    fp: 'FrameProcessorBase', surface: 'Surface'
+  };
+
+  var STREAM_ARROW_COLORS = { meta: '#4dd6ff', buffer: '#5ee08a', callback: '#ffb35c', system: '#bfa8ff' };
+  var PULSE_COLORS = { meta: '#4dd6ff', buffer: '#5ee08a', callback: '#ffb35c', system: '#bfa8ff' };
+  var STREAM_COLOR_VAR = { meta: '--meta', buffer: '--buffer', callback: '--callback', system: '--violet' };
+  var STYLE_NAMES = ['a', 'b', 'c'];
+  var STYLE_COLORS = { a: '#f6f2ea', b: '#f0f4fb', c: '#0a0f16' };
+  var currentPulses = [];
+
+  function cssColorVar(name, fallback) {
+    try {
+      var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return v || fallback;
+    } catch (e) { return fallback; }
+  }
+
+  function setStyle(name, persist, updateUrl) {
+    if (STYLE_NAMES.indexOf(name) < 0) name = 'a';
+    document.documentElement.setAttribute('data-style', name);
+    var btns = document.querySelectorAll('[data-style-btn]');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute('data-style-btn') === name;
+      btns[i].classList.toggle('is-active', on);
+      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var meta = document.getElementById('themeColorMeta');
+    if (meta) meta.setAttribute('content', STYLE_COLORS[name] || '#f6f2ea');
+    if (persist) {
+      try { localStorage.setItem('cfw_style', JSON.stringify(name)); } catch (e) {}
+    }
+    if (updateUrl) {
+      try {
+        var url = new URL(window.location.href);
+        url.searchParams.set('style', name);
+        window.history.replaceState(window.history.state, '', url.toString());
+      } catch (e) {}
+    }
+    clearPulses();
+    if (sim && currentPulses && currentPulses.length) spawnPulses(currentPulses);
+  }
+
+  function bindStyleSwitch() {
+    var picker = document.getElementById('styleSwitch');
+    if (picker) {
+      picker.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-style-btn]');
+        if (!btn) return;
+        setStyle(btn.getAttribute('data-style-btn'), true, true);
+      });
+    }
+    var initial = document.documentElement.getAttribute('data-style') || 'a';
+    setStyle(initial, false, false);
+  }
+  window.addEventListener('storage', function (e) {
+    if (e.key !== 'cfw_style') return;
+    var next = null;
+    try {
+      var parsed = JSON.parse(e.newValue);
+      next = typeof parsed === 'string' ? parsed : null;
+    } catch (err) {
+      next = e.newValue;
+    }
+    if (STYLE_NAMES.indexOf(next) < 0) return;
+    setStyle(next, false, false);
+  });
+
+  // ---------- 初始化静态结构 ----------
+  function buildBoardWires() {
+    var svg = $('#wireLayer');
+    var html = '<defs>';
+    Object.keys(STREAM_ARROW_COLORS).forEach(function (stream) {
+      html += '<marker id="arrow-' + stream + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">' +
+        '<path d="M0,0.6 L10,5 L0,9.4 Z" fill="' + STREAM_ARROW_COLORS[stream] + '"/></marker>';
+    });
+    html += '</defs>';
+    Object.keys(K.WIRES).forEach(function (id) {
+      var w = K.WIRES[id];
+      var d = WIRE_PATHS[id];
+      if (!d) return;
+      var marks = ' marker-end="url(#arrow-' + w.stream + ')"';
+      html += '<g class="wire-group stream-' + w.stream + '" data-wire="' + id + '" data-probe="wire:' + id + '">' +
+        '<title>' + esc(w.title + ' · ' + w.dir) + '</title>' +
+        '<path class="wire-halo" d="' + d + '"/>' +
+        '<path class="wire-core" id="wirePath-' + id + '" d="' + d + '"' + marks + '/>' +
+        '<path class="wire-dash" d="' + d + '"/>' +
+        '<path class="wire-hit" d="' + d + '"/>' +
+        '</g>';
+    });
+    svg.innerHTML = html;
+  }
+
+  function flipArrow(ch) {
+    return ({ '→': '←', '←': '→', '↓': '↑', '↑': '↓' })[ch] || ch;
+  }
+
+  // 长 camelCase 方法名在窄导线间隙里允许在词边界换行
+  function breakCamel(text) {
+    return esc(text).replace(/([a-z0-9])([A-Z])/g, '$1<wbr>$2');
+  }
+
+  function clearFlowVisual() {
+    var layer = $('#flowLayer');
+    if (layer) layer.innerHTML = '';
+    var groups = document.querySelectorAll('.wire-group');
+    for (var i = 0; i < groups.length; i++) groups[i].classList.remove('flowing', 'reverse');
+  }
+
+  // 本步数据流标签：贴在被点亮的导线上，显示 箭头 + 载荷 + 从哪到哪
+  function renderFlowTags(pulses) {
+    clearFlowVisual();
+    if (!pulses || !pulses.length) return;
+    var layer = $('#flowLayer');
+    if (!layer) return;
+    var byWire = {};
+    pulses.forEach(function (p) { if (!byWire[p.wire]) byWire[p.wire] = []; byWire[p.wire].push(p); });
+    Object.keys(byWire).forEach(function (wid) {
+      var w = K.WIRES[wid];
+      if (!w) return;
+      var arr = byWire[wid];
+      var group = document.querySelector('.wire-group[data-wire="' + wid + '"]');
+      if (group) {
+        group.classList.add('flowing');
+        if (wid !== 'bell' && arr.every(function (p) { return p.reverse; })) group.classList.add('reverse');
+      }
+      var pos = WIRE_TAG_POS[wid] || { x: 0, y: 0, arrow: '→' };
+      var points = [];
+      arr.forEach(function (p, i) {
+        points.push({ x: pos.x, y: pos.y + (i - (arr.length - 1) / 2) * 44 });
+      });
+      arr.forEach(function (p, i) {
+        var rev = !!p.reverse;
+        var fromId = rev ? w.to : w.from;
+        var toId = rev ? w.from : w.to;
+        var arrow = rev ? flipArrow(pos.arrow) : pos.arrow;
+        var tag = document.createElement('div');
+        tag.className = 'flow-tag stream-' + p.stream + (rev ? ' reverse' : '') + (pos.maxW ? ' wrap' : '');
+        if (pos.maxW) tag.style.maxWidth = pos.maxW + 'px';
+        tag.style.left = points[i].x + 'px';
+        tag.style.top = points[i].y + 'px';
+        tag.innerHTML = '<span class="ft-main"><span class="ft-arrow">' + arrow + '</span>' +
+          breakCamel(p.label || w.title) + '</span>' +
+          '<span class="ft-sub">' + esc(NODE_SHORT[fromId] || fromId) + ' → ' + esc(NODE_SHORT[toId] || toId) + '</span>';
+        layer.appendChild(tag);
+        // 贴线旁排布：按实际标签宽度把盒子挪到导线左侧 / 右侧，让导线本身不被遮住
+        if (pos.place === 'left' || pos.place === 'right') {
+          var tw = tag.offsetWidth || 0;
+          var gap = (pos.gap == null ? 10 : pos.gap);
+          var delta = tw / 2 + gap;
+          tag.style.left = (points[i].x + (pos.place === 'left' ? -delta : delta)) + 'px';
+        }
+      });
+    });
+  }
+
+  // 当前运行模块高亮：主角 chip.current（带角标 + 呼吸灯），本步相关模块 chip.related
+  function applyFocusHighlight() {
+    var nodes = document.querySelectorAll('#board .chip.node');
+    var last = sim.log.length ? sim.log[sim.log.length - 1] : null;
+    var focus = last ? (STEP_FOCUS[last.type] || []) : [];
+    for (var i = 0; i < nodes.length; i++) {
+      var id = nodes[i].id.replace('node-', '');
+      nodes[i].classList.toggle('current', focus[0] === id);
+      nodes[i].classList.toggle('related', focus.indexOf(id) > 0);
+    }
+    var cm = $('#currentModule');
+    if (cm) {
+      if (!last) {
+        cm.classList.remove('active');
+        cm.innerHTML = '<i></i>当前运行：尚未开始';
+      } else {
+        cm.classList.add('active');
+        cm.innerHTML = '<i></i>第 ' + last.step + ' 步 · 当前运行：<b>' + esc(NODE_FULL[focus[0]] || focus[0] || '—') + '</b>';
+      }
+    }
+    var dockInfo = $('#dockInfo');
+    if (dockInfo) {
+      if (!last) dockInfo.innerHTML = '<b>第 0 步</b> · 等待开始';
+      else dockInfo.innerHTML = '<b>第 ' + last.step + ' 步</b> · ' + esc(NODE_FULL[focus[0]] || focus[0] || '—');
+    }
+  }
+
+  function buildPresets() {
+    var box = $('#presetList');
+    box.innerHTML = K.PRESETS.map(function (p, i) {
+      return '<button type="button" class="preset-card" data-preset="' + p.id + '">' +
+        '<span class="p-id">EXPERIMENT 0' + (i + 1) + '</span>' +
+        '<span class="p-name">' + esc(p.name) + '</span>' +
+        '<span class="p-desc">' + esc(p.desc) + '</span>' +
+        '</button>';
+    }).join('');
+    box.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-preset]');
+      if (!btn) return;
+      var id = btn.getAttribute('data-preset');
+      var p = K.PRESETS.filter(function (x) { return x.id === id; })[0];
+      if (!p) return;
+      stopPlay();
+      boot(p.config, p.id);
+    });
+  }
+
+  function matchPresetId(cfg) {
+    var norm = K.normalizeConfig(cfg);
+    for (var i = 0; i < K.PRESETS.length; i++) {
+      var n = K.normalizeConfig(K.PRESETS[i].config);
+      var same = Object.keys(K.DEFAULT_CONFIG).every(function (k) { return n[k] === norm[k]; });
+      if (same) return K.PRESETS[i].id;
+    }
+    return null;
+  }
+
+  function syncSelects() {
+    var c = sim.config;
+    $('#cfgRequestType').value = c.requestType;
+    $('#cfgRounds').value = String(c.repeatRounds);
+    $('#cfgOrder').value = c.halOrder;
+    $('#cfgFault').value = c.fault;
+    $('#cfgFmq').value = c.fmqFull ? 'full' : 'ok';
+  }
+
+  function readConfigFromSelects() {
+    return K.normalizeConfig({
+      requestType: $('#cfgRequestType').value,
+      repeatRounds: parseInt($('#cfgRounds').value, 10),
+      burstCount: 2,
+      halOrder: $('#cfgOrder').value,
+      fault: $('#cfgFault').value,
+      fmqFull: $('#cfgFmq').value === 'full'
+    });
+  }
+
+  // ---------- 启动 / 重置 ----------
+  function boot(cfg, presetId) {
+    stopPlay();
+    clearPulses();
+    clearFlowVisual();
+    currentPulses = [];
+    probeTarget = null;
+    sim = K.createSim(cfg);
+    historySnaps = [sim.snapshot()];
+    historyVisuals = [null];
+    currentPresetId = presetId || matchPresetId(sim.config);
+    syncSelects();
+    renderAll('top');
+  }
+
+  function resetSim() {
+    stopPlay();
+    boot(sim.config, currentPresetId);
+  }
+
+  // ---------- 播放控制 ----------
+  function stopPlay() {
+    playing = false;
+    if (playTimer) { clearTimeout(playTimer); playTimer = null; }
+  }
+  function startPlay() {
+    if (playing) return;
+    if (sim.pendingEvents() === 0) return;
+    playing = true;
+    renderControls();
+    tick();
+  }
+  function tick() {
+    if (!playing) return;
+    stepOnce();
+    if (!playing) return;
+    if (sim.pendingEvents() === 0) { stopPlay(); renderControls(); return; }
+    playTimer = setTimeout(tick, speedMs);
+  }
+
+  function stepOnce() {
+    var res = sim.step();
+    if (!res.logEntry) {
+      stopPlay();
+      renderAll('keep');
+      return;
+    }
+    // 记录到当前步的完整快照，供「上一步」无损恢复（含用户触发的 cleanup 队列状态）
+    var k = sim.state.stepCount;
+    historySnaps[k] = sim.snapshot();
+    historySnaps.length = k + 1;
+    historyVisuals[k] = res.visual;
+    historyVisuals.length = k + 1;
+    currentPulses = (res.visual && res.visual.pulses) ? res.visual.pulses : [];
+    clearPulses();
+    if (res.visual) {
+      renderFlowTags(res.visual.pulses);
+      spawnPulses(res.visual.pulses);
+      (res.visual.flash || []).forEach(flashNode);
+      if (res.visual.bell) ringBell();
+    }
+    if (sim.pendingEvents() === 0) stopPlay();
+    renderAll('bottom');
+  }
+
+  function goPrev() {
+    if (!sim || sim.state.stepCount === 0) return;
+    var target = sim.state.stepCount - 1;
+    var snap = historySnaps[target];
+    if (!snap) return;
+    stopPlay();
+    clearPulses();
+    sim.restore(snap);
+    var vis = historyVisuals[target];
+    currentPulses = (vis && vis.pulses) ? vis.pulses : [];
+    if (vis) {
+      renderFlowTags(vis.pulses);
+      spawnPulses(vis.pulses);
+      (vis.flash || []).forEach(flashNode);
+      if (vis.bell) ringBell();
+    } else {
+      renderFlowTags([]);
+    }
+    historySnaps.length = target + 1;
+    historyVisuals.length = target + 1;
+    renderAll('bottom');
+  }
+
+  // ---------- 渲染：顶部 / 控制台 ----------
+  function renderHeader() {
+    var st = sim.state;
+    var pill = $('#pillDevice');
+    pill.className = 'pill state-' + st.deviceState;
+    $('#pillDeviceText').textContent = '设备 ' + st.deviceState;
+    $('#pillStep').textContent = '步数 ' + st.stepCount;
+    $('#pillQueue').textContent = '队列 ' + sim.pendingEvents();
+  }
+
+  function renderControls() {
+    var st = sim.state;
+    var cards = document.querySelectorAll('.preset-card');
+    for (var i = 0; i < cards.length; i++) {
+      cards[i].classList.toggle('active', cards[i].getAttribute('data-preset') === currentPresetId);
+    }
+    var btnPlay = $('#btnPlay');
+    btnPlay.textContent = playing ? '暂停 ⏸' : '播放 ▶';
+    btnPlay.classList.toggle('playing', playing);
+    var btnPrev = $('#btnPrev');
+    if (btnPrev) btnPrev.disabled = (st.stepCount === 0);
+    var canClean = sim.canCleanup();
+    var btnClean = $('#btnCleanup');
+    btnClean.disabled = !canClean;
+    $('#stepInfo').textContent = '第 ' + st.stepCount + ' 步 · 队列剩 ' + sim.pendingEvents() + ' 个事件' + (playing ? ' · 播放中' : '');
+    var oc = $('#outcome');
+    oc.className = 'outcome kind-' + st.outcome.kind;
+    oc.textContent = st.outcome.text;
+  }
+
+  // ---------- 渲染：电路板节点 ----------
+  function setText(id, txt) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  }
+  function setHTML(id, html) {
+    var el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  }
+  function setClass(id, cls) {
+    var el = document.getElementById(id);
+    if (el) el.className = cls;
+  }
+
+  function renderBoardNodes() {
+    var st = sim.state;
+    var cfg = st.config;
+
+    // App
+    var modeText = cfg.requestType === 'capture' ? 'capture · 1 帧'
+      : cfg.requestType === 'repeating' ? ('repeating · ' + cfg.repeatRounds + ' 轮')
+      : ('burst · ' + cfg.burstCount + ' 帧');
+    setText('appModeLabel', modeText);
+    setText('appSubmitCount', st.requests.length);
+    setText('appCbCount', st.app.callbacks.length);
+    setText('appSurfCount', st.surface.queued.length);
+    setClass('appPowerLed', 'led' + (st.requests.length ? ' on' : ''));
+
+    // CameraDeviceClient
+    setText('cdcReqCounter', st.counters.nextRequestId);
+    setText('cdcTransport', st.fmq.appResult.step ? transportLabel(st.fmq.appResult.transport) : '—');
+    setText('cdcFoot', st.requests.length ? ('requestId ' + st.requests[st.requests.length - 1].requestId + ' · S0→(0,0)') : '补 requestId + OUTPUT_STREAMS');
+
+    // Queue
+    setText('queueReqCount', st.queue.requestQueue.length);
+    var repText = '空';
+    if (st.queue.repeatingRequests.length) {
+      repText = st.queue.repeatingRoundsDone + '/' + cfg.repeatRounds + ' 轮';
+    }
+    setText('queueRepStatus', repText);
+
+    // RequestThread
+    setText('rtFrameCounter', 'next=' + st.counters.nextFrameNumber);
+    setText('rtLastFrame', st.frames.length ? ('frame#' + st.frames[st.frames.length - 1].frameNumber) : '—');
+
+    // HAL
+    setText('halBellCount', st.hal.bellCount);
+    setText('halReceived', st.hal.received.length ? st.hal.received.map(function (fn) { return 'f' + fn; }).join(' ') : '—');
+    setText('halHeld', st.hal.heldBuffers.length ? st.hal.heldBuffers.map(function (b) { return b.bufferId + '→' + b.handle; }).join(' ') : '无');
+    setText('halOrderNote', K.ORDER_INFO[cfg.halOrder].short);
+    var halFoot = st.deviceState === 'ERROR' ? 'ERROR：等待 disconnect 收尾（buffer 还在 HAL 手里）'
+      : st.deviceState === 'DISCONNECTED' ? '已 disconnect / flushInflightRequests 收尾'
+      : '按铃要 buffer → 按顺序回调';
+    setText('halFoot', halFoot);
+    var halNode = $('#node-hal');
+    if (halNode) halNode.classList.toggle('probe-active', probeTarget === 'node:hal');
+
+    // FMQ
+    function fmqRow(id, stateObj) {
+      var fallback = stateObj.transport === 'BINDER_INLINE';
+      var item = document.getElementById('fmqItem' + id);
+      if (item) item.classList.toggle('fallback', fallback && stateObj.step != null);
+      var b = document.getElementById('fmq' + id);
+      if (b) {
+        b.textContent = stateObj.step == null ? '—' : (fallback ? 'binder 内联' : 'FMQ');
+        b.style.color = stateObj.step == null ? '' : (fallback ? '#ffd39e' : '#b7f5cf');
+      }
+      var bar = document.getElementById('fmq' + id + 'Bar');
+      if (bar) bar.style.width = stateObj.step == null ? '8%' : (fallback ? '100%' : '26%');
+    }
+    fmqRow('Req', st.fmq.request);
+    fmqRow('Res', st.fmq.result);
+    fmqRow('App', st.fmq.appResult);
+    var modeBadge = $('#fmqModeBadge');
+    if (modeBadge) {
+      modeBadge.textContent = cfg.fmqFull ? '写满→回退' : 'FMQ 正常';
+      modeBadge.className = 'mini-badge ' + (cfg.fmqFull ? 'warn' : 'ok');
+    }
+
+    // BufferRecords
+    var rows = st.bufferRecords.records.map(function (r) {
+      var stLabel = ({ 'held-by-HAL': 'HAL 手', popped: '框架暂存', returned: '到 Surface', flushed: 'ERROR 归还' })[r.state] || r.state;
+      var stCls = ({ 'held-by-HAL': 'held', popped: 'popped', returned: 'returned', flushed: 'flushed' })[r.state] || '';
+      return '<div class="mini-row">' +
+        '<button type="button" class="tok buf' + (probeTarget === 'token:buffer:' + r.bufferId ? ' probe-active' : '') + '" data-probe="token:buffer:' + r.bufferId + '">b' + r.bufferId + '</button>' +
+        '<span>→</span>' +
+        '<button type="button" class="tok buf' + (probeTarget === 'token:handle:' + r.handle ? ' probe-active' : '') + '" data-probe="token:handle:' + r.handle + '">' + r.handle + '</button>' +
+        '<span class="st ' + stCls + '">' + stLabel + '</span>' +
+        '</div>';
+    }).join('');
+    setHTML('bufrecTable', rows || '<div class="empty-mini">尚无记录（等 HAL 按铃）</div>');
+    var freeHandles = st.bufferRecords.handles.filter(function (h) { return h.state === 'free'; }).map(function (h) { return h.id; });
+    setText('bufrecPool', '空闲 handle：' + (freeHandles.length ? freeHandles.join(' ') : '无（都在外面）') + ' · max=' + st.maxBuffers);
+
+    // 账本迷你卡
+    var vis = st.frames.filter(function (f) { return f.phase === 'dequeued' || f.phase === 'inflight' || f.phase === 'error-hold'; });
+    var mini = vis.map(function (f) {
+      var stTxt = f.phase === 'dequeued' ? '待登记' : f.phase === 'error-hold' ? 'ERROR 冻结' : ('buffersLeft=' + f.buffersLeft);
+      return '<div class="mini-frame phase-' + f.phase + '">' +
+        '<button type="button" class="tok' + (probeTarget === 'token:frame:' + f.frameNumber ? ' probe-active' : '') + '" data-probe="token:frame:' + f.frameNumber + '">f' + f.frameNumber + '</button>' +
+        '<span class="mf-lamp"><i class="lamp-dot meta' + (f.lights.metadata.on ? ' on' : '') + '"></i>meta</span>' +
+        '<span class="mf-lamp"><i class="lamp-dot shutter' + (f.lights.shutter.on ? ' on' : '') + '"></i>shut</span>' +
+        '<span class="mf-lamp"><i class="lamp-dot buffer' + (f.lights.buffer.on ? ' on' : '') + '"></i>buf</span>' +
+        '<span class="mf-state">' + stTxt + '</span>' +
+        '</div>';
+    }).join('');
+    if (!mini) {
+      var settledMini = st.frames.filter(function (f) { return f.phase === 'settled'; });
+      var flushedMini = st.frames.filter(function (f) { return f.phase === 'flushed'; });
+      if (settledMini.length || flushedMini.length) {
+        mini = st.frames.filter(function (f) { return f.phase === 'settled' || f.phase === 'flushed'; }).slice(-4).map(function (f) {
+          return '<div class="mini-frame ' + (f.phase === 'flushed' ? 'phase-error-hold' : 'settled-mini') + '">' +
+            '<span class="mf-id">f' + f.frameNumber + '</span>' +
+            '<span class="mf-lamp">' + (f.phase === 'flushed' ? '已错误收尾' : '已销账 ✓ 三灯齐') + '</span>' +
+            '<span class="mf-state">' + (f.phase === 'flushed' ? 'ERROR/ts=0' : ('req#' + f.requestId)) + '</span>' +
+            '</div>';
+        }).join('');
+      } else {
+        mini = '<div class="empty-mini">在途账本为空 —— 点「单步」开始</div>';
+      }
+    }
+    setHTML('ledgerMini', mini);
+    setText('ledgerCountBadge', vis.length + ' 在途');
+    var ledgerBadge = $('#ledgerCountBadge');
+    if (ledgerBadge) ledgerBadge.className = 'mini-badge' + (vis.some(function (f) { return f.phase === 'error-hold'; }) ? ' bad' : (vis.length ? ' ok' : ''));
+
+    // FrameProcessor / Surface
+    setText('fpQueue', st.queue.resultQueue.length);
+    setText('fpDelivered', st.frames.filter(function (f) { return f.resultToApp; }).length);
+    setText('surfaceQueued', st.surface.queued.length);
+    setText('surfaceCanceled', st.surface.canceled.length);
+  }
+
+  // ---------- 渲染：账本台 ----------
+  function tokBtn(text, target, cls) {
+    if (!target) return '';
+    var active = probeTarget === target ? ' probe-active' : '';
+    return '<button type="button" class="tok ' + (cls || '') + active + '" data-probe="' + target + '">' + esc(text) + '</button>';
+  }
+
+  function renderTokenStrip() {
+    var st = sim.state;
+    var chips = [];
+    st.requests.forEach(function (r) {
+      chips.push(tokBtn('requestId ' + r.requestId, 'token:request:' + r.requestId));
+    });
+    st.frames.forEach(function (f) {
+      chips.push(tokBtn('frameNumber ' + f.frameNumber, 'token:frame:' + f.frameNumber));
+      chips.push(tokBtn('burstId ' + f.burstId, 'token:burst:' + f.burstId, 'gold'));
+    });
+    st.bufferRecords.records.forEach(function (r) {
+      chips.push(tokBtn('bufferId ' + r.bufferId + '→' + r.handle, 'token:buffer:' + r.bufferId, 'buf'));
+    });
+    var html = '<span class="ts-label">编号速查</span>';
+    html += chips.length ? chips.join('') : '<span class="empty-mini">请求进入 CameraDeviceClient 后，这里会出现 requestId / frameNumber / burstId / bufferId token</span>';
+    setHTML('tokenStrip', html);
+  }
+
+  function activeCardHTML(f) {
+    var metaSub, shutterSub, bufSub;
+    if (f.lights.metadata.on) {
+      metaSub = transportLabel(f.lights.metadata.transport) + ' · 第' + f.lights.metadata.step + '步';
+    } else {
+      metaSub = f.pendingMetadata ? 'pendingMetadata 已缓存' : '未到';
+    }
+    if (f.lights.shutter.on) {
+      shutterSub = 'onCaptureStarted · 第' + f.lights.shutter.step + '步';
+    } else {
+      shutterSub = '未到';
+    }
+    if (f.lights.buffer.on) {
+      bufSub = 'bufferId=' + f.lights.buffer.bufferId + '→' + f.lights.buffer.handle + ' · 第' + f.lights.buffer.step + '步';
+    } else {
+      bufSub = f.bufferReleaseScheduled ? '已安排 queueBuffer' : '未到';
+    }
+    var pendingTags = '';
+    if (f.pendingMetadata) pendingTags += '<span class="pending-tag cyan">pendingMetadata</span>';
+    if (f.pendingOutputBuffers.length) pendingTags += '<span class="pending-tag">pendingOutputBuffers(' + f.pendingOutputBuffers.length + ')</span>';
+    if (f.bufferReleaseScheduled && !f.bufferQueuedToSurface) pendingTags += '<span class="pending-tag">已放行 → 待 Surface::queueBuffer</span>';
+    if (f.resultQueued && !f.resultToApp) pendingTags += '<span class="pending-tag cyan">mResultQueue 排队</span>';
+    var missing = [];
+    if (!f.lights.metadata.on) missing.push('result metadata');
+    if (!f.lights.shutter.on) missing.push('notify(SHUTTER)');
+    if (!f.lights.buffer.on) missing.push('output buffer');
+
+    var badge = '';
+    if (f.round) badge += '<span class="fc-badge round">第 ' + f.round + ' 轮</span>';
+    if (f.phase === 'dequeued') badge += '<span class="fc-badge">待登记账本</span>';
+    else if (f.phase === 'error-hold') badge += '<span class="fc-badge err">ERROR · 冻结</span>';
+    else badge += '<span class="fc-badge live">在途 · buffersLeft=' + f.buffersLeft + '</span>';
+
+    var foot;
+    if (f.phase === 'error-hold') {
+      foot = '<b>设备错误态</b>：三盏灯冻结，等待 disconnect 收尾。';
+    } else if (f.phase === 'dequeued') {
+      foot = '已分配 <b>frameNumber=' + f.frameNumber + '</b>，下一步 prepareHalRequests + registerInFlight 建账本。';
+    } else if (missing.length) {
+      foot = '未销账：还差 <b>' + esc(missing.join(' / ')) + '</b>' +
+        (f.lights.buffer.on && !f.lights.shutter.on ? '<br>buffer 先到 → 暂存 pendingOutputBuffers，等 shutter 才放行 Surface' : '') +
+        (f.pendingMetadata && !f.lights.shutter.on ? '<br>metadata 先到 → 暂存 pendingMetadata，等 shutter 才发 onResultReceived' : '');
+    } else {
+      foot = '三灯齐 → 下一步销账。';
+    }
+
+    var errBox = f.error ? '<div class="fc-error">⚠ ' + esc(f.error.code) + ' · ' + esc(f.error.message) + '</div>' : '';
+
+    return '<div class="frame-card phase-' + f.phase + '">' +
+      '<div class="fc-head">' +
+        '<span class="fc-frame' + (probeTarget === 'token:frame:' + f.frameNumber ? ' probe-active' : '') + '" data-probe="token:frame:' + f.frameNumber + '">frame#' + f.frameNumber + '</span>' +
+        tokBtn('req ' + f.requestId, 'token:request:' + f.requestId) +
+        tokBtn('burst ' + f.burstId, 'token:burst:' + f.burstId, 'gold') +
+        '<span class="fc-badges">' + badge + '</span>' +
+      '</div>' +
+      '<div class="lamps">' +
+        '<div class="lamp-box' + (f.lights.metadata.on ? ' is-on' : '') + '">' +
+          '<div class="lamp meta' + (f.lights.metadata.on ? ' on' : '') + '"></div>' +
+          '<div class="lamp-label">metadata</div>' +
+          '<div class="lamp-state">' + esc(metaSub) + '</div>' +
+        '</div>' +
+        '<div class="lamp-box' + (f.lights.shutter.on ? ' is-on' : '') + '">' +
+          '<div class="lamp shutter' + (f.lights.shutter.on ? ' on' : '') + '"></div>' +
+          '<div class="lamp-label">shutter</div>' +
+          '<div class="lamp-state">' + esc(shutterSub) + '</div>' +
+        '</div>' +
+        '<div class="lamp-box' + (f.lights.buffer.on ? ' is-on' : '') + '">' +
+          '<div class="lamp buffer' + (f.lights.buffer.on ? ' on' : '') + '"></div>' +
+          '<div class="lamp-label">output buffer</div>' +
+          '<div class="lamp-state">' +
+            (f.lights.buffer.on
+              ? tokBtn('bufferId ' + f.lights.buffer.bufferId, 'token:buffer:' + f.lights.buffer.bufferId, 'buf') + ' ' +
+                tokBtn('→ ' + f.lights.buffer.handle, 'token:handle:' + f.lights.buffer.handle, 'buf') +
+                '<br>第' + f.lights.buffer.step + '步'
+              : esc(bufSub)) +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      (pendingTags ? '<div style="margin:-3px 0 6px">' + pendingTags + '</div>' : '') +
+      '<div class="fc-foot">' + foot + '</div>' +
+      errBox +
+      '</div>';
+  }
+
+  function settledCardHTML(f) {
+    var flushed = f.phase === 'flushed';
+    var id = '<span class="sc-id' + (probeTarget === 'token:frame:' + f.frameNumber ? ' probe-active' : '') + '" data-probe="token:frame:' + f.frameNumber + '">frame#' + f.frameNumber + '</span>';
+    var toks = tokBtn('req ' + f.requestId, 'token:request:' + f.requestId) + tokBtn('burst ' + f.burstId, 'token:burst:' + f.burstId, 'gold');
+    if (flushed) {
+      return '<div class="settled-card flushed">' + id + toks +
+        '<span class="settle-tag bad">disconnect 收尾 · 第' + f.flushedAtStep + '步</span>' +
+        '<span class="settle-tag">三灯：metadata ' + (f.lights.metadata.on ? '✓' : '✗') + ' / shutter ' + (f.lights.shutter.on ? '✓' : '✗') + ' / buffer ' + (f.lights.buffer.on ? '✓' : '✗') + '</span>' +
+        '<span class="settle-tag bad">ERROR / timestamp 0 归还（cancelBuffer）</span>' +
+        '<div class="settled-note">' + esc(f.flushNote || '按 bufferId 找回 handle，以 ERROR / timestamp 0 归还') + '</div>' +
+        '</div>';
+    }
+    return '<div class="settled-card">' + id + toks +
+      '<span class="settle-tag">第' + f.settledAtStep + '步 三灯齐销账</span>' +
+      '<span class="settle-tag ' + (f.resultToApp ? 'ok' : 'wait') + '">' + (f.resultToApp ? ('结果→App ✓ ' + transportLabel(f.resultToAppTransport)) : '结果待投递') + '</span>' +
+      '<span class="settle-tag ' + (f.bufferQueuedToSurface ? 'ok' : 'wait') + '">' + (f.bufferQueuedToSurface ? ('buffer→Surface ✓ ' + (f.lights.buffer.handle || '')) : 'buffer 待 queueBuffer') + '</span>' +
+      '</div>';
+  }
+
+  function renderLedger() {
+    var st = sim.state;
+    renderTokenStrip();
+    var active = st.frames.filter(function (f) { return f.phase === 'dequeued' || f.phase === 'inflight' || f.phase === 'error-hold'; });
+    var closed = st.frames.filter(function (f) { return f.phase === 'settled' || f.phase === 'flushed'; });
+    setText('activeCount', active.length + ' 帧');
+    setText('closedCount', closed.length + ' 帧');
+    setHTML('activeCards', active.length
+      ? active.map(activeCardHTML).join('')
+      : '<div class="empty-state">在途账本为空 —— 点「单步」开始，新帧会在这里得到三盏灯卡片：metadata / shutter / output buffer。</div>');
+    setHTML('settledList', closed.length
+      ? closed.map(settledCardHTML).join('')
+      : '<div class="empty-state" style="padding:9px 10px">还没有销账的帧。三盏灯齐（或 disconnect 收尾）后会出现在这里。</div>');
+  }
+
+  // ---------- 渲染：探针 ----------
+  function defaultProbeHTML() {
+    return '<div class="probe-empty">' +
+      '点电路板上的任意对象，这里显示实时读数：' +
+      '<ul>' +
+      '<li><b>导线</b>：三条流的方向、最近经过的信号 payload（如 <code>FMQ settings</code>、<code>bufferId=1 → h1</code>）。</li>' +
+      '<li><b>元件</b>：App / CameraDeviceClient / RequestThread / HAL / FMQ / BufferRecords / 账本 / FrameProcessor / Surface 的当前状态。</li>' +
+      '<li><b>编号 token</b>：<code>requestId</code> / <code>frameNumber</code> / <code>burstId</code> / <code>bufferId</code> / <code>handle</code> 的归属与流转。</li>' +
+      '</ul>' +
+      '</div>';
+  }
+
+  function renderProbe() {
+    var el = $('#probeBody');
+    if (!probeTarget) { el.innerHTML = defaultProbeHTML(); return; }
+    var p = sim.getProbe(probeTarget);
+    if (!p) { el.innerHTML = '<div class="probe-empty">探针目标 <code>' + esc(probeTarget) + '</code> 当前不存在（可能已重置）。</div>'; return; }
+    var html = '<div class="probe-head">' +
+      '<div><div class="probe-kicker">' + esc(p.badge) + '</div><div class="probe-title">' + esc(p.title) + '</div></div>' +
+      '<button type="button" class="mini-btn" id="probeClear">清除</button>' +
+      '</div>';
+    html += '<table class="probe-lines">' + p.lines.map(function (l) {
+      return '<tr><th>' + esc(l[0]) + '</th><td>' + esc(l[1]) + '</td></tr>';
+    }).join('') + '</table>';
+    if (p.chips && p.chips.length) {
+      html += '<div class="probe-chips">' + p.chips.map(function (c) { return tokBtn(c.text, c.probe); }).join('') + '</div>';
+    }
+    if (p.note) html += '<div class="probe-note">' + esc(p.note) + '</div>';
+    el.innerHTML = html;
+  }
+
+  function applyProbeHighlight() {
+    var nodes = document.querySelectorAll('#board [data-probe]');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      el.classList.toggle('probe-active', el.getAttribute('data-probe') === probeTarget);
+    }
+  }
+
+  // ---------- 渲染：事件日志 ----------
+  function renderLog(mode) {
+    // mode: 'bottom' 自动滚到最新；'top' 回到顶部；'keep' 保持原滚动位置
+    var box = $('#logList');
+    var prevScroll = box.scrollTop;
+    var st = sim.state;
+    var c = sim.config;
+    var preset = K.PRESETS.filter(function (p) { return p.id === currentPresetId; })[0];
+    var typeTxt = K.REQUEST_TYPE_INFO[c.requestType] +
+      (c.requestType === 'repeating' ? '（' + c.repeatRounds + ' 轮）' : c.requestType === 'burst' ? '（' + c.burstCount + ' 帧）' : '（1 帧）');
+    var html = '<div class="log-intro">' +
+      '<b>配置已装载 · ' + esc(preset ? preset.name : '自定义开关组合') + '</b><br>' +
+      '确定性离散事件模拟：相同开关 + 固定事件顺序 → 相同日志与结果。计数器初值：requestId=0、frameNumber=0、bufferId=1（AOSP 中 mRequestIdCounter / mFrameNumber 从 0 开始；bufferId=0 保留表示空位）。' +
+      '<div class="intro-tags">' +
+        '<span class="intro-tag">' + esc(typeTxt) + '</span>' +
+        '<span class="intro-tag">HAL：' + esc(K.ORDER_INFO[c.halOrder].label) + '</span>' +
+        '<span class="intro-tag">故障：' + esc(K.FAULT_INFO[c.fault].label) + '</span>' +
+        '<span class="intro-tag">metadata：' + (c.fmqFull ? 'FMQ 写满 → binder 内联' : 'FMQ 正常') + '</span>' +
+        '<span class="intro-tag">流：streamId=0 单输出流 HAL-managed</span>' +
+      '</div>' +
+      '</div>';
+    if (!sim.log.length) {
+      html += '<div class="log-empty">还没有事件。点「单步执行」逐步看每一步发生了什么、为什么；或点「播放」连续运行。</div>';
+    } else {
+      sim.log.forEach(function (entry, idx) {
+        var latest = idx === sim.log.length - 1 ? ' latest' : '';
+        var chips = (entry.chips || []).map(function (ch) {
+          if (!ch.probe) return '';
+          var cls = ch.probe.indexOf('token:frame') === 0 || ch.probe.indexOf('token:request') === 0 ? '' :
+            ch.probe.indexOf('token:buffer') === 0 || ch.probe.indexOf('token:handle') === 0 ? 'buf' : 'gold';
+          return tokBtn(ch.text, ch.probe, cls);
+        }).join('');
+        html += '<div class="log-entry stream-' + entry.stream + latest + '">' +
+          '<div class="log-step">#' + entry.step + '</div>' +
+          '<div class="log-body">' +
+            '<div class="log-title">' + esc(entry.title) + '</div>' +
+            '<div class="log-explain">' + esc(entry.explain) + '</div>' +
+            (chips ? '<div class="log-chips">' + chips + '</div>' : '') +
+          '</div>' +
+          '</div>';
+      });
+    }
+    box.innerHTML = html;
+    if (mode === 'bottom') box.scrollTop = box.scrollHeight;
+    else if (mode === 'keep') box.scrollTop = prevScroll;
+    else box.scrollTop = 0;
+  }
+
+  // ---------- 渲染入口 ----------
+  function renderAll(logMode) {
+    renderHeader();
+    renderControls();
+    renderBoardNodes();
+    applyProbeHighlight();
+    applyFocusHighlight();
+    renderLedger();
+    renderProbe();
+    renderLog(logMode || 'keep');
+  }
+
+  // ---------- 导线脉冲动画 ----------
+  var activePulses = [];
+  var pulseRaf = null;
+  var pulseLayer = null;
+
+  function clearPulses() {
+    activePulses.forEach(function (p) {
+      if (p.nodes) p.nodes.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+    });
+    activePulses = [];
+    if (pulseLayer) pulseLayer.innerHTML = '';
+  }
+
+  function spawnPulses(pulses) {
+    if (!pulses || !pulses.length) return;
+    if (!pulseLayer) pulseLayer = $('#pulseLayer');
+    var now = performance.now();
+    pulses.forEach(function (p) {
+      var pathEl = document.getElementById('wirePath-' + p.wire);
+      if (!pathEl) return;
+      var len;
+      try { len = pathEl.getTotalLength(); } catch (e) { return; }
+      if (!len) return;
+      var color = cssColorVar(STREAM_COLOR_VAR[p.stream] || '--meta', PULSE_COLORS[p.stream] || PULSE_COLORS.meta);
+      var ns = 'http://www.w3.org/2000/svg';
+      var glow = document.createElementNS(ns, 'circle');
+      glow.setAttribute('r', '12');
+      glow.setAttribute('fill', color);
+      glow.setAttribute('opacity', '0');
+      var arrow = document.createElementNS(ns, 'polygon');
+      arrow.setAttribute('points', '-9,-6 10,0 -9,6');
+      arrow.setAttribute('fill', color);
+      arrow.setAttribute('stroke', '#04100c');
+      arrow.setAttribute('stroke-width', '1.6');
+      arrow.setAttribute('stroke-linejoin', 'round');
+      arrow.setAttribute('opacity', '0');
+      pulseLayer.appendChild(glow);
+      pulseLayer.appendChild(arrow);
+      activePulses.push({
+        pathEl: pathEl, len: len, color: color, reverse: !!p.reverse,
+        start: now + (p.delay || 0), dur: 580,
+        nodes: [glow, arrow], done: false
+      });
+    });
+    if (!pulseRaf) pulseRaf = requestAnimationFrame(pulseFrame);
+  }
+
+  function pulseFrame(ts) {
+    pulseRaf = null;
+    var any = false;
+    for (var i = 0; i < activePulses.length; i++) {
+      var p = activePulses[i];
+      if (p.done) continue;
+      var elapsed = ts - p.start;
+      if (elapsed < 0) { any = true; continue; }
+      var t = Math.min(1, elapsed / p.dur);
+      if (t >= 1) {
+        p.done = true;
+        p.nodes.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+        continue;
+      }
+      any = true;
+      var eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      var dist = p.len * (p.reverse ? (1 - eased) : eased);
+      var pt, ang = 0;
+      try {
+        pt = p.pathEl.getPointAtLength(dist);
+        var d1 = Math.max(0, Math.min(p.len, dist - 2));
+        var d2 = Math.max(0, Math.min(p.len, dist + 2));
+        var a = p.pathEl.getPointAtLength(d1);
+        var b = p.pathEl.getPointAtLength(d2);
+        ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+      } catch (e) {
+        pt = { x: 0, y: 0 };
+      }
+      if (p.reverse) ang += 180;
+      var glow = p.nodes[0], arrow = p.nodes[1];
+      var fade = t < 0.12 ? t / 0.12 : (t > 0.86 ? (1 - t) / 0.14 : 1);
+      glow.setAttribute('cx', pt.x); glow.setAttribute('cy', pt.y);
+      glow.setAttribute('opacity', (0.32 * fade).toFixed(3));
+      arrow.setAttribute('transform', 'translate(' + pt.x.toFixed(1) + ' ' + pt.y.toFixed(1) + ') rotate(' + ang.toFixed(1) + ')');
+      arrow.setAttribute('opacity', fade.toFixed(3));
+    }
+    activePulses = activePulses.filter(function (p) { return !p.done; });
+    if (any && activePulses.length) pulseRaf = requestAnimationFrame(pulseFrame);
+  }
+
+  // ---------- 节点闪烁 / 铃声 ----------
+  function flashNode(id) {
+    var el = document.getElementById('node-' + id);
+    if (!el) return;
+    el.classList.remove('hot');
+    // 强制重排以重启动画
+    void el.offsetWidth;
+    el.classList.add('hot');
+    if (flashTimers[id]) clearTimeout(flashTimers[id]);
+    flashTimers[id] = setTimeout(function () { el.classList.remove('hot'); }, 650);
+  }
+  function ringBell() {
+    var el = $('#bellIndicator');
+    if (!el) return;
+    el.classList.remove('ringing');
+    void el.offsetWidth;
+    el.classList.add('ringing');
+    if (bellTimer) clearTimeout(bellTimer);
+    bellTimer = setTimeout(function () { el.classList.remove('ringing'); }, 950);
+  }
+
+  // ---------- 事件绑定 ----------
+  function bindEvents() {
+    $('#btnPrev').addEventListener('click', function () {
+      goPrev();
+    });
+    $('#btnStep').addEventListener('click', function () {
+      stopPlay();
+      stepOnce();
+    });
+    $('#btnPlay').addEventListener('click', function () {
+      if (playing) { stopPlay(); renderControls(); return; }
+      startPlay();
+    });
+    $('#btnReset').addEventListener('click', function () { resetSim(); });
+    $('#btnCleanup').addEventListener('click', function () {
+      if (!sim.canCleanup()) return;
+      stopPlay();
+      if (sim.enqueueCleanup()) {
+        // cleanup 是用户插入的事件：把「已排入 cleanup 的当前步状态」也写进当前步快照，
+        // 这样上一步回到这里时再点下一步还能重放收尾。
+        var k = sim.state.stepCount;
+        historySnaps[k] = sim.snapshot();
+        historySnaps.length = k + 1;
+        stepOnce();
+      }
+    });
+    $('#cfgSpeed').addEventListener('change', function () {
+      speedMs = parseInt(this.value, 10) || 950;
+    });
+    ['cfgRequestType', 'cfgRounds', 'cfgOrder', 'cfgFault', 'cfgFmq'].forEach(function (id) {
+      document.getElementById(id).addEventListener('change', function () {
+        stopPlay();
+        var c = readConfigFromSelects();
+        boot(c, matchPresetId(c));
+      });
+    });
+    document.addEventListener('click', function (e) {
+      var clearBtn = e.target.closest('#probeClear');
+      if (clearBtn) { probeTarget = null; renderProbe(); applyProbeHighlight(); renderLedger(); renderLog('keep'); return; }
+      var t = e.target.closest('[data-probe]');
+      if (!t) return;
+      probeTarget = t.getAttribute('data-probe');
+      applyProbeHighlight();
+      renderBoardNodes();
+      renderLedger();
+      renderLog('keep');
+      renderProbe();
+      var panel = $('#probePanel');
+      if (panel && window.innerWidth <= 980) {
+        // 手机上点完探针后不强制滚动，避免打断查看电路板
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (playing) { stopPlay(); renderControls(); } else startPlay();
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        stopPlay();
+        stepOnce();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        goPrev();
+      } else if (e.code === 'KeyR') {
+        resetSim();
+      }
+    });
+  }
+
+  // ---------- 启动 ----------
+  buildBoardWires();
+  buildPresets();
+  bindEvents();
+  bindStyleSwitch();
+  speedMs = parseInt($('#cfgSpeed').value, 10) || 950;
+  boot(K.PRESETS[0].config, K.PRESETS[0].id);
+})();
+</script>
+</body>
+</html>

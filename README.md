@@ -35,6 +35,13 @@ systemctl --user restart camera-framework-wiki.service
 - 常驻：systemd user 单元 `camera-framework-wiki.service`（只绑 `127.0.0.1:8899`）+ `camera-framework-tunnel.service`（Cloudflare Tunnel，token 模式，隧道配置在 Cloudflare 侧远程管理）。
 - Tunnel：名称 `camera-framework-wiki`，UUID `a586e2c7-2859-466f-bd01-67ddfe268556`；`cfw.ri7er.cn` 的 CNAME 指向 `a586e2c7-2859-466f-bd01-67ddfe268556.cfargotunnel.com`。
 
+## 电路实验板（Circuit Lab）
+
+- 在线：<https://cfw.ri7er.cn/circuit/index.html>（也可访问 `/circuit/`）；旧地址 `https://cfw-sim.ri7er.cn/circuit/index.html` 会自动跳转到新地址。
+- 与知识库整合：首页「互动实验」卡片和顶栏「电路实验板」入口；统一顶栏支持 **A 纸感 / B 卡片 / C 夜读** 三套风格切换，与主站共用 `localStorage`（`cfw_style`）和 URL `?style=a|b|c`，顶栏可返回知识库；模拟页自带的旧 5 套配色已替换为主站三风格。
+- 源码：`circuit/index.html`（单文件自包含的确定性离散事件模拟器，内核与 UI 仍在一个文件）；说明与自测见 `circuit/README.md`；`build.mjs` 构建时复制到 `public/circuit/index.html`。
+- 主要能力：4 个预置实验、单步 / 播放 / 回退重放、capture / repeating / burst、三色数据流（metadata / buffer / callback）、乱序返回、FMQ 回退、故障注入、disconnect 收尾与探针读数。
+
 ## 内容与知识库
 
 - **13 节课**：`content/lessons/00.md`、`01.md`、`02.md`、`02b.md`、`02c.md`、`03.md`、`04.md`、`05.md`、`06.md`、`07.md`、`08.md`、`09.md`、`10.md`
@@ -99,6 +106,7 @@ server.js（Node 24，内置 http，无 npm 依赖；只绑 loopback）
 ├── scripts/
 │   ├── render_lessons.py     # markdown-it-py 渲染 + 术语自动链接
 │   └── hash-passcode.mjs     # 生成 WIKI_AUTH_PASSCODES 条目（从 stdin 读口令）
+├── circuit/                  # 电路实验板单页源码（index.html）与说明（README.md）
 ├── knowledge/                # 原始知识库与课程卡片（request-flow-kb.md、lesson-*.md、README.md）
 ├── content/
 │   ├── meta.json             # 13 课元数据
@@ -132,6 +140,7 @@ npm run check      # 语法检查
 ```
 
 - 构建默认生成 AI 入口；临时隐藏前端 AI 入口（同时应把后端 `AI_ENABLED=0`）用 `CFW_AI_ENABLED=0 node build.mjs`。
+- 构建会同时把 `circuit/index.html` 复制到 `public/circuit/index.html`；改模拟器源码后直接 `npm run build` 即可。
 
 本地开发（不经过 tunnel，直接用 env 文件读配置）：
 
