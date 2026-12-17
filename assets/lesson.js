@@ -417,6 +417,7 @@
   const aiAuthSubmit = $('#aiAuthSubmit');
   const aiAuthCancel = $('#aiAuthCancel');
   const aiLogoutBtn = $('#aiLogoutBtn');
+  const aiLauncherBtn = $('#aiLauncherBtn');
 
   const AI_SUGGESTIONS = {
     selection: ['举个例子说明', '它在整条链路里的位置？', '有什么易错点？'],
@@ -813,6 +814,7 @@
   function openAI(options) {
     if (!AI_ENABLED || !aiDrawer) return;
     const opts = options || {};
+    const idle = !!opts.idle;
     const mode = opts.mode || 'selection';
     if (quizState.open) closeQuiz({ keepScrollLock: true });
     if (termState.open) closeTermPopover();
@@ -835,7 +837,15 @@
     if (aiInput) aiInput.value = '';
 
     let initialQuestion = '';
-    if (mode === 'selection' && aiState.selection) {
+    if (idle) {
+      aiState.mode = 'selection';
+      aiState.selection = '';
+      aiQuote.hidden = true;
+      aiQuoteText.textContent = '';
+      aiContextText.textContent = `${LESSON_LABEL} · 向 AI 助教提问`;
+      aiInput.placeholder = '就本课内容提问…';
+      aiState.suggestions = ['这课主线怎么理解？', '最容易混淆的点？', '举个例子说明'];
+    } else if (mode === 'selection' && aiState.selection) {
       aiQuote.hidden = false;
       aiQuoteText.textContent = aiState.selection;
       aiContextText.textContent = `${LESSON_LABEL} · 已选中 ${Math.min(aiState.selection.length, 1600)} 字`;
@@ -875,9 +885,13 @@
     aiDrawer.setAttribute('aria-hidden', 'false');
     document.body.classList.add('no-scroll');
 
-    appendAiMessage('user', initialQuestion);
-    aiState.messages.push({ role: 'user', content: initialQuestion });
-    requestAi();
+    if (idle) {
+      appendAiMessage('assistant', '我是 AI 助教，可以就本课内容直接提问，或点下方快捷问题。');
+    } else {
+      appendAiMessage('user', initialQuestion);
+      aiState.messages.push({ role: 'user', content: initialQuestion });
+      requestAi();
+    }
     window.setTimeout(() => {
       if (!aiState.open || isMobile() || !aiInput) return;
       if (aiAuthGate && !aiAuthGate.hidden) return;
@@ -906,7 +920,10 @@
 
   function bindAI() {
     if (!AI_ENABLED || !aiDrawer) return;
-    aiBackdrop.addEventListener('click', closeAI);
+    // 点击阴影不关闭 AI 抽屉，避免误触丢失当前会话；用右上角关闭或 Esc 收起
+    if (aiLauncherBtn) {
+      aiLauncherBtn.addEventListener('click', () => openAI({ idle: true }));
+    }
     $('#aiClose').addEventListener('click', closeAI);
     aiForm.addEventListener('submit', (e) => {
       e.preventDefault();

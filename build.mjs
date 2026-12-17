@@ -234,6 +234,11 @@ function overlays() {
     <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
     <span>问 AI 助教</span>
   </button>` : '';
+  const aiLauncherBtn = AI_ENABLED ? `
+  <button type="button" class="ai-launcher" id="aiLauncherBtn" aria-label="打开 AI 助教">
+    <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
+    <span>AI 助教</span>
+  </button>` : '';
   const termAskBtn = AI_ENABLED
     ? `<button type="button" class="btn btn-soft btn-sm" id="termPopoverAsk">问 AI 助教</button>`
     : '';
@@ -285,6 +290,7 @@ function overlays() {
   </aside>` : '';
   return `
   ${selectionAiBtn}
+  ${aiLauncherBtn}
 
   <div class="popover-backdrop" id="termBackdrop"></div>
   <div class="term-popover" id="termPopover" role="dialog" aria-modal="false" aria-labelledby="termPopoverTitle">

@@ -3123,6 +3123,39 @@ html[data-style="c"] .home-section:first-of-type { border-top: 0; padding-top: 0
 .term-pop-title.is-mono { font-size: 17px; letter-spacing: -.03em; line-height: 1.35; }
 
 /* ---------- 18. AI 检索来源与 AI 登录提示 ---------- */
+.ai-launcher {
+  position: fixed;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 75;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  transition: transform .16s ease, background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+.ai-launcher:hover { color: var(--accent); border-color: var(--accent-border); background: var(--accent-soft); transform: translateY(-1px); }
+.ai-launcher .icon { width: 14px; height: 14px; }
+@media (max-width: 720px) {
+  .ai-launcher {
+    right: 12px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    padding: 9px 11px;
+    font-size: 11.5px;
+  }
+}
+
 .ai-head-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .ai-logout-btn {
   display: inline-flex;
