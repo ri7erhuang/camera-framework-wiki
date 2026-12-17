@@ -961,7 +961,8 @@
 
   function bindAI() {
     if (!AI_ENABLED || !aiDrawer) return;
-    // 点击阴影不关闭 AI 抽屉，避免误触丢失当前会话；用右上角关闭或 Esc 收起
+    // 点击阴影可收起抽屉；对话会保留，再次打开可继续
+    aiBackdrop.addEventListener('click', closeAI);
     if (aiLauncherBtn) {
       aiLauncherBtn.addEventListener('click', () => openAI({ idle: true }));
     }
